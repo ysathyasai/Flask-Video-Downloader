@@ -1,21 +1,19 @@
 import os
+import re
+import shutil
 import threading
 import unicodedata
-import re
 from flask import Flask, request, render_template, send_file, jsonify
 import yt_dlp
 
 app = Flask(__name__)
 REPO_ROOT = os.path.abspath(os.path.dirname(__file__))
 
-# Check if running inside Termux to use shared device storage, otherwise fall back to local project folder
 if os.path.exists('/data/data/com.termux'):
     DOWNLOADS_DIR = os.path.expanduser("~/storage/shared/Download")
 else:
-    REPO_ROOT = os.path.abspath(os.path.dirname(__file__))
     DOWNLOADS_DIR = os.path.join(REPO_ROOT, "downloads")
 
-REPO_ROOT = os.path.abspath(os.path.dirname(__file__))
 COOKIES_PATH = os.path.join(REPO_ROOT, 'cookies.txt')
 FALLBACK_COOKIES_PATH = os.path.join(REPO_ROOT, 'fallback_cookies.txt')
 
@@ -31,23 +29,18 @@ progress = {
 }
 
 def get_effective_cookies_path(form_path=None):
-    # 1. ALWAYS check the GitHub repository first for committed cookies
     if os.path.exists(COOKIES_PATH):
-        print(f"--> Using Primary Repository Cookies: {COOKIES_PATH}")
         return COOKIES_PATH
-        
+
     if os.path.exists(FALLBACK_COOKIES_PATH):
-        print(f"--> Using Fallback Repository Cookies: {FALLBACK_COOKIES_PATH}")
         return FALLBACK_COOKIES_PATH
 
-    # 2. Check Environment Variables next
     env_path = os.environ.get('YT_DLP_COOKIES_PATH')
     if env_path:
         env_path = os.path.expanduser(env_path)
         if os.path.exists(env_path):
             return env_path
 
-    # 3. Use the form path ONLY if repository files don't exist
     if form_path and str(form_path).strip():
         form_path = os.path.expanduser(form_path)
         if os.path.exists(form_path):
@@ -56,12 +49,14 @@ def get_effective_cookies_path(form_path=None):
     return None
 
 progress_lock = threading.Lock()
+download_lock = threading.Lock()
 last_video_filename = None
 
 def safe_filename(filename):
+    """Return a short ASCII filename suitable for fallback file matching."""
     value = unicodedata.normalize('NFKD', filename).encode('ascii', 'ignore').decode('ascii')
     value = str(re.sub(r'[^A-Za-z0-9_.-]', '_', value))
-    return value[:100]  # Limit length for filesystem safety
+    return value[:100]
 
 def download_hook(d):
     with progress_lock:
@@ -104,15 +99,12 @@ def download_hook(d):
             progress['done'] = True
 
 def download_video(url, quality, download_subs, mode='video', cookies_path=None):
+    """Download one media item and publish its state through ``progress``."""
     global last_video_filename
     try:
         effective_cookies = get_effective_cookies_path(cookies_path)
-
-        # Prepare options used for probing formats and for final download
-        probe_opts = {
-            'quiet': True,
-            'no_warnings': True,
-        }
+        runtime = next((name for name in ('node', 'deno') if shutil.which(name)), None)
+        has_ffmpeg = shutil.which('ffmpeg') is not None
 
         base_opts = {
             'progress_hooks': [download_hook],
@@ -120,12 +112,10 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
             'no_warnings': False,
             'progress_with_newline': False,
             'ignoreerrors': True,
-            # JS and Challenge Unscrambling engines
-            'remote_components': 'ejs:github',
-            'javascript_runtimes': ['node'],
         }
 
-        # Set output format based on mode
+        if runtime:
+            base_opts['javascript_runtimes'] = [runtime]
         if effective_cookies:
             base_opts['cookies'] = effective_cookies
 
@@ -140,23 +130,19 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
             download_subs = False  # No subtitles for audio
         else:
             base_opts['outtmpl'] = os.path.join(DOWNLOADS_DIR, '%(title)s.%(ext)s')
-            base_opts['merge_output_format'] = 'mp4'
+            if has_ffmpeg:
+                base_opts['merge_output_format'] = 'mp4'
 
-        # Record requested quality in progress
         with progress_lock:
             progress['quality_requested'] = quality
             progress['mode'] = mode
 
         os.makedirs(DOWNLOADS_DIR, exist_ok=True)
 
-        # For audio mode, skip quality selection (not applicable)
         if mode == 'audio':
             with progress_lock:
                 progress['quality_used'] = 'Best Available'
                 progress['status'] = 'Extracting best audio...'
-
-            if effective_cookies:
-                base_opts['cookies'] = effective_cookies
 
             if download_subs:
                 base_opts.update({
@@ -168,6 +154,8 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
 
             with yt_dlp.YoutubeDL(base_opts) as ydl:
                 info = ydl.extract_info(url, download=True)
+                if not info:
+                    raise RuntimeError('yt-dlp could not download this media or returned no metadata.')
                 actual_filename = ydl.prepare_filename(info)
                 # For audio, the file will be .mp3 after postprocessing
                 audio_filename = os.path.splitext(actual_filename)[0] + '.mp3'
@@ -188,19 +176,18 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
                     else:
                         last_video_filename = None
         else:
-            # Video mode with quality fallback
-            # Determine numeric requested quality when possible
             requested_int = None
             try:
                 requested_int = int(quality) if quality is not None else None
             except Exception:
                 requested_int = None
 
-            # Probe available formats
-            probe_opts_local = probe_opts.copy()
-            if effective_cookies:
-                probe_opts_local['cookies'] = effective_cookies
-            with yt_dlp.YoutubeDL(probe_opts_local) as ydl_probe:
+            probe_opts = {
+                **base_opts,
+                'quiet': True,
+                'no_warnings': True,
+            }
+            with yt_dlp.YoutubeDL(probe_opts) as ydl_probe:
                 info = ydl_probe.extract_info(url, download=False)
 
             formats = info.get('formats', []) if info else []
@@ -213,21 +200,22 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
                         chosen_height = h
                         break
 
-            # If nothing <= requested was found, fallback to highest available
             if chosen_height is None and available_heights:
                 chosen_height = available_heights[0]
 
-            # Build final format selector
-            if chosen_height:
-                format_selector = f"bestvideo[height<={chosen_height}]+bestaudio/best[height<={chosen_height}]"
+            if has_ffmpeg:
+                if chosen_height:
+                    format_selector = f"bestvideo[height<={chosen_height}]+bestaudio/best[height<={chosen_height}]"
+                else:
+                    format_selector = 'bestvideo+bestaudio/best'
             else:
-                format_selector = 'bestvideo+bestaudio/best'
+                if chosen_height:
+                    format_selector = f"best[height<={chosen_height}]"
+                else:
+                    format_selector = 'best'
 
-            # Build final ydl options
             ydl_opts = base_opts.copy()
             ydl_opts['format'] = format_selector
-            if effective_cookies:
-                ydl_opts['cookies'] = effective_cookies
 
             if download_subs:
                 ydl_opts.update({
@@ -237,15 +225,15 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
                     'embedsubtitles': True,
                 })
 
-            # Update progress with selection
             with progress_lock:
                 progress['quality_used'] = str(chosen_height) if chosen_height else 'best'
                 progress['status'] = f"Selected quality: {progress['quality_used']}p (requested: {quality})"
 
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(url, download=True)
+                if not info:
+                    raise RuntimeError('yt-dlp could not download this video or returned no metadata.')
 
-                # Directly retrieve the true path yt-dlp generated to prevent filename mismatch 404s
                 actual_filename = ydl.prepare_filename(info)
                 video_filename = os.path.splitext(actual_filename)[0] + '.mp4'
 
@@ -254,7 +242,6 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
                     with progress_lock:
                         progress['filename'] = os.path.basename(last_video_filename)
                 else:
-                    # Secondary structural string checking pattern if path resolves slightly differently
                     title = info.get('title', 'video')
                     safe_title = safe_filename(title)
                     files = [f for f in os.listdir(DOWNLOADS_DIR) if f.startswith(safe_title) and f.endswith('.mp4')]
@@ -270,7 +257,6 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
             progress['percent'] = 100
             progress['done'] = True
             progress['error'] = ''
-            # ensure filename is reported
             if last_video_filename:
                 progress['filename'] = os.path.basename(last_video_filename)
     except Exception as e:
@@ -284,25 +270,23 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
             progress['status'] = "Error"
             progress['done'] = True
             progress['error'] = message
+    finally:
+        download_lock.release()
 
 @app.route("/", methods=["GET", "POST"])
 def index():
     if request.method == "POST":
-        print("POST request received")  # Debug
-        print("Form data:", request.form)
-
         url = request.form.get("url")
         quality = request.form.get("quality")
         download_subs = request.form.get("subs") is not None
         mode = request.form.get("mode", "video")
         cookies_path = request.form.get("cookies")
 
-        print("URL:", url)
-        print("Quality:", quality)
-        print("Download Subs:", download_subs)
-        print("Mode:", mode)
+        if not download_lock.acquire(blocking=False):
+            with progress_lock:
+                progress['status'] = 'A download is already in progress.'
+            return render_template("progress.html")
 
-        # Reset progress tracker context
         with progress_lock:
             progress['status'] = 'Starting...'
             progress['percent'] = 0
@@ -313,7 +297,6 @@ def index():
             progress['filename'] = None
             progress['mode'] = mode
 
-        # Fire worker download thread
         threading.Thread(target=download_video, args=(url, quality, download_subs, mode, cookies_path), daemon=True).start()
 
         return render_template("progress.html")

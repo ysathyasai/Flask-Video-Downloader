@@ -1,9 +1,10 @@
 # Use an official Python runtime as a parent image
 FROM python:3.10-slim
 
-# Install system dependencies, including ffmpeg
+# Install FFmpeg for media merging and Node.js for yt-dlp extraction
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
+    nodejs \
     && rm -rf /var/lib/apt/lists/*
 
 # Set the working directory in the container
