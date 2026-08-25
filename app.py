@@ -115,7 +115,7 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
         }
 
         if runtime:
-            base_opts['javascript_runtimes'] = [runtime]
+            base_opts['js_runtimes'] = {runtime: {}}
         if effective_cookies:
             base_opts['cookies'] = effective_cookies
 
