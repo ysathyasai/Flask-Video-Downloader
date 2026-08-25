@@ -111,13 +111,13 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
             'quiet': False,
             'no_warnings': False,
             'progress_with_newline': False,
-            'ignoreerrors': True,
+            'ignoreerrors': False,
         }
 
         if runtime:
             base_opts['js_runtimes'] = {runtime: {}}
         if effective_cookies:
-            base_opts['cookies'] = effective_cookies
+            base_opts['cookiefile'] = effective_cookies
 
         if mode == 'audio':
             base_opts['outtmpl'] = os.path.join(DOWNLOADS_DIR, '%(title)s.%(ext)s')
@@ -189,8 +189,10 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
             }
             with yt_dlp.YoutubeDL(probe_opts) as ydl_probe:
                 info = ydl_probe.extract_info(url, download=False)
+            if not info:
+                raise RuntimeError('yt-dlp returned no video metadata.')
 
-            formats = info.get('formats', []) if info else []
+            formats = info.get('formats', [])
             available_heights = sorted({f.get('height') for f in formats if f.get('height')}, reverse=True)
 
             chosen_height = None
