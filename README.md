@@ -25,6 +25,7 @@ with Flask and yt-dlp.
 ## 📚 Contents
 
 - [Features](#-features)
+- [Get the project](#-get-the-project)
 - [Install the tools](#-install-the-tools)
   - [Windows](#-windows)
   - [macOS](#-macos)
@@ -48,6 +49,17 @@ with Flask and yt-dlp.
 - Show live progress and provide browser download links.
 - Keep downloaded files on the local device.
 - Allow one active job at a time to protect temporary files.
+
+## 📥 Get the project
+
+Install Git if it is not already available, then clone the repository:
+
+```text
+git clone https://github.com/ysathyasai/Flask-Video-Downloader.git
+cd Flask-Video-Downloader
+```
+
+Run the remaining commands from inside this project folder.
 
 ## 🧰 Install the tools
 
@@ -95,12 +107,10 @@ Install Termux from [F-Droid](https://f-droid.org/en/packages/com.termux/) or
 pkg update
 pkg install python ffmpeg nodejs git
 termux-setup-storage
-git clone https://github.com/ysathyasai/Flask-Video-Downloader.git
-cd Flask-Video-Downloader
-python app.py
 ```
 
-Termux opens the local page automatically. Downloads are saved to
+Then follow [Quick start](#-quick-start). Termux opens the local page
+automatically. Downloads are saved to
 `~/storage/shared/Download`.
 
 ## 🚀 Quick start

@@ -1,5 +1,16 @@
 # Local Setup
 
+## Get the project
+
+Install Git if needed, then clone the repository:
+
+```text
+git clone https://github.com/ysathyasai/Flask-Video-Downloader.git
+cd Flask-Video-Downloader
+```
+
+Run the commands below from the project folder.
+
 ## Install
 
 Install Python dependencies:
