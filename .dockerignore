@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+downloads/
+cookies.txt
+fallback_cookies.txt
+.git/

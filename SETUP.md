@@ -1,58 +1,96 @@
-# Flask Video Downloader Setup
+# Local Setup
 
-## Prerequisites
+## Install
 
-### Python & Dependencies
-```bash
-pip install -r requirements.txt
+Install Python dependencies:
+
+```powershell
+python -m pip install -r requirements.txt
 ```
 
-## Optional tools
-
-Node.js improves YouTube extraction. FFmpeg merges separate video and audio
-streams into one MP4 file. The app detects both tools at startup:
+For best YouTube format support, install Node.js. FFmpeg is needed to merge
+separate video and audio streams.
 
 ```powershell
 winget install OpenJS.NodeJS
 winget install Gyan.FFmpeg.Shared
 ```
 
-Verify that each command is on `PATH`:
+Restart PowerShell after installing either tool, then verify:
 
 ```powershell
 node --version
 ffmpeg -version
 ```
 
-## Solving the Warnings
+## Run
 
-### Missing JavaScript runtime
+From the project directory:
 
-Install Node.js. Without Node.js or Deno, yt-dlp may offer fewer formats or
-fail on some protected videos.
-
-### Missing FFmpeg
-
-Install FFmpeg. Without it, the app selects a single video format instead of
-requesting separate video and audio streams that need merging.
-
-## Running the Application
-
-```bash
+```powershell
 python app.py
 ```
 
-At startup, the app detects Node.js, Deno, and FFmpeg and adjusts yt-dlp's
-format selection accordingly. It listens on `http://127.0.0.1:5000`, or the
-port specified by `PORT`.
+Open http://127.0.0.1:5000 in your browser.
 
-## Troubleshooting
+Downloads are saved to the project's `downloads` folder. On Termux, the app
+uses `~/storage/shared/Download` instead.
 
-Restart the Flask process after installing either tool so the new `PATH` is
-detected.
+## YouTube Cookies
 
-## Video Download Quality
+If YouTube asks for sign-in verification, export cookies in Netscape format
+while signed in to YouTube and place the file at:
 
-- **Best Format:** Auto-selects best available based on requested quality
-- **Subtitle Support:** Optional subtitle download for most videos
-- **Cookie Authentication:** Use cookies.txt for age-restricted or region-locked videos
+```text
+cookies.txt
+```
+
+The file is ignored by Git. Never commit or share it. A fresh export may be
+needed when YouTube invalidates the session.
+
+## Run with Docker
+
+Install Docker Desktop, then run this single command from the project folder:
+
+```powershell
+docker compose up --build
+```
+
+Open http://127.0.0.1:5000. The project folder is mounted into the container,
+so downloads and local cookies remain on your computer. Stop the app with
+`Ctrl+C`, then remove the stopped container with:
+
+```powershell
+docker compose down
+```
+
+## Optional `yt` shortcut
+
+Run the appropriate command once from the project folder to add `yt` to your
+shell profile.
+
+**Windows PowerShell:**
+
+```powershell
+$project = (Get-Location).Path
+$profileDir = Split-Path -Parent $PROFILE
+New-Item -ItemType Directory -Force $profileDir | Out-Null
+@"
+function yt {
+		docker compose -f '$project\compose.yaml' up --build -d
+		if (`$LASTEXITCODE -eq 0) { Start-Process 'http://127.0.0.1:5000' }
+}
+"@ | Add-Content $PROFILE
+```
+
+**macOS/Linux Bash or Zsh:**
+
+```bash
+PROJECT_DIR="$PWD"
+for PROFILE in "$HOME/.bashrc" "$HOME/.zshrc"; do
+	printf '\nexport YT_DOWNLOADER_DIR=%q\nyt() { docker compose -f "$YT_DOWNLOADER_DIR/compose.yaml" up --build -d && (command -v open >/dev/null 2>&1 && open http://127.0.0.1:5000 || command -v xdg-open >/dev/null 2>&1 && xdg-open http://127.0.0.1:5000); }\n' "$PROJECT_DIR" >> "$PROFILE"
+done
+```
+
+Restart your shell, then run `yt`. Termux normally uses `python app.py` unless
+Docker is configured separately.

@@ -1,176 +1,245 @@
-# 🎬 Flask Video Downloader
+<div align="center">
 
-[![made-with-python](https://img.shields.io/badge/Made%20with-Python-1f425f.svg)](https://www.python.org/)
-[![MIT License](https://img.shields.io/badge/License-MIT%20-blue.svg)](https://choosealicense.com/licenses/mit/)
+# Flask Video Downloader
 
+**A local-first media downloader with a clean web UI.**
+
+Download videos, audio, and playlists on your own computer or Android device
+with Flask and yt-dlp.
+
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Flask](https://img.shields.io/badge/Flask-3.x-000000?style=for-the-badge&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
+[![yt--dlp](https://img.shields.io/badge/yt--dlp-supported-FF0000?style=for-the-badge)](https://github.com/yt-dlp/yt-dlp)
+[![License](https://img.shields.io/badge/License-MIT-2EA44F?style=for-the-badge)](LICENSE)
+
+</div>
 
 > [!NOTE]
-> Can download YouTube videos easily on your Android device, any pc or laptop using a program (yes also works in Termux) and Flask.
-
-### 🧠 Verdict
-
-- ✅ It works great for Termux / Android use-case.
-- 🚫 Not designed for multi-user or production servers.
+> A local-first downloader for Windows, macOS, Linux, and Android through Termux.
 
 > [!CAUTION]
 > **⚠️ Disclaimer:** This tool is intended for educational purposes only.
 > Downloading copyrighted content without permission may violate the terms of service of content providers.
 > The author is not responsible for any misuse of this tool.
 
+## 📚 Contents
 
-# 🚀 Introduction
+- [Features](#-features)
+- [Install the tools](#-install-the-tools)
+  - [Windows](#-windows)
+  - [macOS](#-macos)
+  - [Linux](#-linux)
+  - [Android with Termux](#-android-with-termux)
+- [Quick start](#-quick-start)
+- [Optional `yt` shortcut](#optional-yt-shortcut)
+- [Playlists](#playlists)
+- [YouTube cookies](#youtube-cookies)
+- [Download locations](#download-locations)
+- [Troubleshooting](#troubleshooting)
+- [Project layout](#project-layout)
+- [License](#license)
 
-This project provides a lightweight web interface to download YouTube videos directly to your Android device via **Termux**. <details>
-  <summary>(Also works on PC or laptop with minor changes)</summary>
-  The main change required is replacing the `termux-open-url` command with a cross-platform method to open the browser. On desktop systems, `termux-open-url` will cause an error. You can replace it with the following Python code:
+# ✨ Features
 
-  ```python
-  import webbrowser
-  webbrowser.open("http://127.0.0.1:5000/")
-  ```
+- Download individual videos or complete playlists.
+- Select the best available format up to the requested quality.
+- Extract audio as MP3.
+- Download English subtitles when available.
+- Show live progress and provide browser download links.
+- Keep downloaded files on the local device.
+- Allow one active job at a time to protect temporary files.
 
-  This ensures compatibility across Windows, Linux, and macOS platforms.
+## 🧰 Install the tools
 
-</details>
+For direct Python execution, install Python, Node.js, and FFmpeg. Docker users
+only need Docker because the image includes Node.js and FFmpeg.
 
-- Built with Flask and yt-dlp, it lets you:
-
-  - Streamline video downloads with a simple web UI 📥
-
-  - Choose video quality up to your preference 🎞️
-
-  - Optionally download subtitles 📄
-
-  - Monitor real-time progress above the progress bar, and yes the progress bar doesn't work. The visual progress bar currently does not update due to an ongoing issue with tracking yt-dlp download events in Flask. If you can solve make a PR! ⏱️
-
-
-## 🛠️ Implementation Details
-
-### 1. Flask Server: Hosts the web interface and handles routes:
-
-/ – Main form to input URL, quality, subtitles option.
-
-/progress – Returns JSON with download progress.
-
-/download – Serves the completed video file.
-
-### 2. Downloader Thread:
-
-Uses yt-dlp to fetch videos in a background thread.
-
-Custom download_hook updates shared progress dict.
-
-### 3. Safe Filenames:
-
-Filenames normalized to ASCII and stripped of unsafe characters.
-
-### 4. Termux Integration:
-
-On launch, auto-opens the UI in Android’s default browser via termux-open-url.
-
-# 🚀 Running on Your Device
-
-**Follow these steps to get started:**
-
-1. Install Termux on your Android device from the [F-Droid](https://f-droid.org/en/packages/com.termux/) or [GitHub Releases](https://github.com/termux/termux-app/releases).
-
-
-2. Update packages and install ffmpeg:
-
-```bash
-pkg update && pkg upgrade
-pkg install ffmpeg
+```text
+node --version
+ffmpeg -version
 ```
 
-3. Allow the termux storage access:
+### 🪟 Windows
+
+```powershell
+winget install Python.Python.3.11
+winget install OpenJS.NodeJS
+winget install Gyan.FFmpeg.Shared
+```
+
+Open a new PowerShell window after installation.
+
+### 🍎 macOS
+
+Install [Homebrew](https://brew.sh/), then run:
 
 ```bash
+brew install python node ffmpeg
+```
+
+### 🐧 Linux
+
+On Ubuntu or Debian:
+
+```bash
+sudo apt update
+sudo apt install python3 python3-venv nodejs ffmpeg
+```
+
+### 📱 Android with Termux
+
+Install Termux from [F-Droid](https://f-droid.org/en/packages/com.termux/) or
+[the official releases](https://github.com/termux/termux-app/releases), then:
+
+```bash
+pkg update
+pkg install python ffmpeg nodejs git
 termux-setup-storage
-```
-
-4. Install Python & Git:
-
-```bash
-pkg install python git
-```
-
-5. Clone the repo:
-
-```bash
 git clone https://github.com/ysathyasai/Flask-Video-Downloader.git
 cd Flask-Video-Downloader
-```
-
-- Create virtual environment (optional but recommended):
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-6. Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-7. Run the app:
-
-```bash
 python app.py
 ```
 
-8. Use the UI:
+Termux opens the local page automatically. Downloads are saved to
+`~/storage/shared/Download`.
 
-> Program will open your browser at http://127.0.0.1:5000/ automatically 📱
->
-> Paste a YouTube URL → Select quality → Download it.
+## 🚀 Quick start
 
-> [!TIP]
->Lastly if you want a shortcut to run the program easily then use this command
->
->```bash
->echo '[[ "$PWD" == */Flask-Video-Downloader ]] && alias h="python app.py"' >> ~/.bashrc && source ~/.bashrc
->```
+Choose one method after installing the required tools.
 
-## 🤝 Contributing
+### 🐳 Option A: Docker
 
-Contributions are welcome! Areas for improvement:
-- Enhanced UI
-- Making the progress bar functional
-- Adding option to select the subtitles lang.
-- Making the terminal interface clean
+From the project folder, run:
 
-They are few possible bugs such as,
+```powershell
+docker compose up --build -d
+```
 
-| **Issue**                                  | **Fix**                                                                 |
-|--------------------------------------------|--------------------------------------------------------------------------|
-| Storage permission not granted             | Run: `termux-setup-storage`                                             |
-|                                            | Allows access to `~/storage/shared/downloads`                             |
-| No internet connection                     | Ensure you're connected to the internet                                 |
-| Invalid or unsupported YouTube URL         | Check the URL validity                                                  |
-|                                            | Add: `if not info: handle error`                                        |
-| Filename becomes empty (emoji-only titles) | In `safe_filename()`:                                                   |
-|                                            | `if not safe_title: safe_title = "video"`                                |
-| Subtitles not available                    | Already handled with `'ignoreerrors': True`                             |
-| File deleted before download is accessed   | Already handled with `os.path.exists()`                                 |
-| Concurrent downloads overwrite each other  | Use session-based IDs if multi-user or parallel downloads are supported |
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000). Stop the app with:
 
-If possible use the try/except block's and prompt the user about the issue.
+```powershell
+docker compose down
+```
 
-## 📝 License
+The project folder is mounted into the container, so downloads are written to
+`downloads/` on your computer and local cookie files remain available.
 
-This project is licensed under the MIT License – see the [LICENSE](LICENSE) file for details
+### 🐍 Option B: Run with Python
 
-## 🌟 Show Some Love
+Windows PowerShell:
 
-Click the ⭐️ on the repo if this helps!
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python app.py
+```
 
-## 📞 Contact
+macOS, Linux, or Termux:
 
-Email: ysathyasai.dev@gmail.com
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python app.py
+```
 
----
-<p align="center">Enjoy and happy downloading! 🎉📲</p>
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
----
+## Optional `yt` shortcut
+
+You can create a permanent `yt` command that starts Docker and opens the app.
+Run the appropriate block once from the project folder, then restart your shell.
+
+### Windows PowerShell
+
+```powershell
+$project = (Get-Location).Path
+$profileDir = Split-Path -Parent $PROFILE
+New-Item -ItemType Directory -Force $profileDir | Out-Null
+@"
+function yt {
+    docker compose -f '$project\compose.yaml' up --build -d
+    if (`$LASTEXITCODE -eq 0) { Start-Process 'http://127.0.0.1:5000' }
+}
+"@ | Add-Content $PROFILE
+```
+
+### macOS/Linux Bash or Zsh
+
+```bash
+PROJECT_DIR="$PWD"
+for PROFILE in "$HOME/.bashrc" "$HOME/.zshrc"; do
+  printf '\nexport YT_DOWNLOADER_DIR=%q\nyt() { docker compose -f "$YT_DOWNLOADER_DIR/compose.yaml" up --build -d && (command -v open >/dev/null 2>&1 && open http://127.0.0.1:5000 || command -v xdg-open >/dev/null 2>&1 && xdg-open http://127.0.0.1:5000); }\n' "$PROJECT_DIR" >> "$PROFILE"
+done
+```
+
+After restarting the shell, run:
+
+```text
+yt
+```
+
+Termux normally uses `python app.py`; Docker requires a separately configured
+Docker daemon on Android.
+
+## Playlists
+
+Paste a playlist URL into the same URL field. The app downloads each item using
+the selected quality and lists a separate download link for every completed
+file. Audio mode works for playlists too.
+
+## YouTube cookies
+
+Some videos require a signed-in browser session. Export cookies in Netscape
+format while signed in to YouTube and save the file in the project root as:
+
+```text
+cookies.txt
+```
+
+The app also checks `fallback_cookies.txt`. Both files are ignored by Git. Never
+commit or share them because they can provide access to your account. Cookies
+can expire and may need to be exported again.
+
+## Download locations
+
+- Windows, macOS, and Linux: `downloads/` in the project folder.
+- Docker: the same host `downloads/` folder through the Compose mount.
+- Termux: `~/storage/shared/Download`.
+
+## Troubleshooting
+
+**YouTube asks for sign-in:** Export a fresh Netscape-format `cookies.txt` and
+place it in the project folder. Restart the app after replacing it.
+
+**No JavaScript runtime:** Install Node.js, restart the terminal, and verify
+`node --version`.
+
+**FFmpeg is missing:** Install FFmpeg and restart the app. Without it, the app
+uses a single format when possible instead of merging separate streams.
+
+**A download is already in progress:** The app allows one active job at a time
+to prevent temporary files from overwriting each other.
+
+**Port 5000 is already in use:** Stop the existing process, or change the host
+port in `compose.yaml` and the application port together.
+
+## Project layout
+
+```text
+app.py             Flask application and downloader logic
+compose.yaml       Local Docker Compose service
+Dockerfile         Docker image with Node.js and FFmpeg
+.dockerignore      Docker build exclusions
+templates/         Web interface templates
+static/            Static assets
+downloads/         Local output directory
+requirements.txt   Python dependencies
+SETUP.md           Short setup reference
+LICENSE            MIT license
+```
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE).

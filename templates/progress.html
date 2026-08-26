@@ -325,6 +325,7 @@
       <div class="file-info">
         <div class="file-label">Output File</div>
         <div class="file-name" id="fname">Waiting for file...</div>
+        <div id="fileList"></div>
       </div>
 
       <div id="err" class="error-msg"></div>
@@ -373,12 +374,21 @@
           document.getElementById('modeVal').innerText=data.mode.toUpperCase();
         }
         
-        if(data.filename){
-          document.getElementById('fname').innerText=data.filename;
+        const filenames=data.filenames|| (data.filename?[data.filename]:[]);
+        if(filenames.length){
+          document.getElementById('fname').innerText=filenames.length===1?filenames[0]:filenames.length+' files downloaded';
+          const fileList=document.getElementById('fileList');
+          fileList.innerHTML='';
+          filenames.forEach(filename=>{
+            const link=document.createElement('a');
+            link.href='/download/'+encodeURIComponent(filename);
+            link.innerText='Download '+filename;
+            link.style.display='block';
+            fileList.appendChild(link);
+          });
           const d=document.getElementById('dl');
-          d.style.display='block';
-          // Dynamically routes to the filename-encoded parameter endpoint
-          d.href='/download/'+encodeURIComponent(data.filename);
+          d.style.display=filenames.length===1?'block':'none';
+          d.href='/download/'+encodeURIComponent(filenames[0]);
         }
         
         if(data.error){
@@ -389,7 +399,7 @@
         
         if(data.done){
           clearInterval(interval);
-          document.getElementById('statusVal').innerText='✓ Done';
+          document.getElementById('statusVal').innerText=data.error?'Error':'✓ Done';
         }
       }catch(e){
         console.error(e);

@@ -1,8 +1,6 @@
 import os
-import re
 import shutil
 import threading
-import unicodedata
 from flask import Flask, request, render_template, send_file, jsonify
 import yt_dlp
 
@@ -25,18 +23,12 @@ progress = {
     'quality_requested': None,
     'quality_used': None,
     'filename': None,
+    'filenames': [],
     'mode': 'video'
 }
 
 def get_effective_cookies_path(form_path=None):
-    env_path = os.environ.get('YT_DLP_COOKIES_PATH')
-    if env_path:
-        env_path = os.path.expanduser(env_path)
-        if os.path.exists(env_path):
-            return env_path
-
     for path in (
-        '/etc/secrets/cookies.txt',
         COOKIES_PATH,
         FALLBACK_COOKIES_PATH,
     ):
@@ -54,11 +46,17 @@ progress_lock = threading.Lock()
 download_lock = threading.Lock()
 last_video_filename = None
 
-def safe_filename(filename):
-    """Return a short ASCII filename suitable for fallback file matching."""
-    value = unicodedata.normalize('NFKD', filename).encode('ascii', 'ignore').decode('ascii')
-    value = str(re.sub(r'[^A-Za-z0-9_.-]', '_', value))
-    return value[:100]
+def downloaded_files(info, ydl, extension):
+    """Return output files reported by yt-dlp that exist on disk."""
+    entries = info.get('entries') if info.get('_type') == 'playlist' else [info]
+    files = []
+    for entry in entries or []:
+        if not entry:
+            continue
+        output = os.path.splitext(ydl.prepare_filename(entry))[0] + extension
+        if os.path.exists(output):
+            files.append(output)
+    return files
 
 def download_hook(d):
     with progress_lock:
@@ -103,17 +101,10 @@ def download_hook(d):
 def download_video(url, quality, download_subs, mode='video', cookies_path=None):
     """Download one media item and publish its state through ``progress``."""
     global last_video_filename
-    writable_cookie_path = None
     try:
         effective_cookies = get_effective_cookies_path(cookies_path)
         runtime = next((name for name in ('node', 'deno') if shutil.which(name)), None)
         has_ffmpeg = shutil.which('ffmpeg') is not None
-
-        if effective_cookies and effective_cookies.startswith('/etc/secrets/'):
-            writable_cookie_path = os.path.join('/tmp', 'yt-dlp-cookies.txt')
-            shutil.copyfile(effective_cookies, writable_cookie_path)
-            os.chmod(writable_cookie_path, 0o600)
-            effective_cookies = writable_cookie_path
 
         base_opts = {
             'progress_hooks': [download_hook],
@@ -165,25 +156,13 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
                 info = ydl.extract_info(url, download=True)
                 if not info:
                     raise RuntimeError('yt-dlp could not download this media or returned no metadata.')
-                actual_filename = ydl.prepare_filename(info)
-                # For audio, the file will be .mp3 after postprocessing
-                audio_filename = os.path.splitext(actual_filename)[0] + '.mp3'
-
-                if os.path.exists(audio_filename):
-                    last_video_filename = audio_filename
-                    with progress_lock:
-                        progress['filename'] = os.path.basename(last_video_filename)
-                else:
-                    # Fallback search
-                    title = info.get('title', 'audio')
-                    safe_title = safe_filename(title)
-                    files = [f for f in os.listdir(DOWNLOADS_DIR) if f.startswith(safe_title) and f.endswith('.mp3')]
-                    if files:
-                        last_video_filename = os.path.join(DOWNLOADS_DIR, files[0])
-                        with progress_lock:
-                            progress['filename'] = os.path.basename(last_video_filename)
-                    else:
-                        last_video_filename = None
+                files = downloaded_files(info, ydl, '.mp3')
+                if not files:
+                    raise RuntimeError('yt-dlp completed without producing an audio file.')
+                last_video_filename = files[-1]
+                with progress_lock:
+                    progress['filenames'] = [os.path.basename(path) for path in files]
+                    progress['filename'] = os.path.basename(last_video_filename)
         else:
             requested_int = None
             try:
@@ -201,7 +180,9 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
             if not info:
                 raise RuntimeError('yt-dlp returned no video metadata.')
 
-            formats = info.get('formats', [])
+            is_playlist = info.get('_type') == 'playlist'
+            probe_info = next((entry for entry in info.get('entries', []) if entry), info) if is_playlist else info
+            formats = probe_info.get('formats', [])
             available_heights = sorted({f.get('height') for f in formats if f.get('height')}, reverse=True)
 
             chosen_height = None
@@ -244,24 +225,13 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
                 info = ydl.extract_info(url, download=True)
                 if not info:
                     raise RuntimeError('yt-dlp could not download this video or returned no metadata.')
-
-                actual_filename = ydl.prepare_filename(info)
-                video_filename = os.path.splitext(actual_filename)[0] + '.mp4'
-
-                if os.path.exists(video_filename):
-                    last_video_filename = video_filename
-                    with progress_lock:
-                        progress['filename'] = os.path.basename(last_video_filename)
-                else:
-                    title = info.get('title', 'video')
-                    safe_title = safe_filename(title)
-                    files = [f for f in os.listdir(DOWNLOADS_DIR) if f.startswith(safe_title) and f.endswith('.mp4')]
-                    if files:
-                        last_video_filename = os.path.join(DOWNLOADS_DIR, files[0])
-                        with progress_lock:
-                            progress['filename'] = os.path.basename(last_video_filename)
-                    else:
-                        last_video_filename = None
+                files = downloaded_files(info, ydl, '.mp4')
+                if not files:
+                    raise RuntimeError('yt-dlp completed without producing a video file.')
+                last_video_filename = files[-1]
+                with progress_lock:
+                    progress['filenames'] = [os.path.basename(path) for path in files]
+                    progress['filename'] = os.path.basename(last_video_filename)
 
         with progress_lock:
             progress['status'] = 'Completed!'
@@ -274,23 +244,18 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
         message = str(e)
         if 'Sign in to confirm you’re not a bot' in message or 'Sign in to confirm you are not a bot' in message:
             message = (
-                'YouTube requires cookies for this video. Export a valid cookies.txt file from your browser and paste its full path in the form, or set YT_DLP_COOKIES_PATH. '
+                'YouTube requires cookies for this video. Export a valid cookies.txt file from your browser and place it in the project folder. '
                 'See https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies'
             )
         elif 'The page needs to be reloaded' in message:
             message = (
-                'YouTube rejected the cookie session. Export a fresh cookies.txt file while signed in to YouTube, replace the Render Secret File, and redeploy.'
+                'YouTube rejected the cookie session. Export a fresh cookies.txt file while signed in to YouTube and replace the local copy.'
             )
         with progress_lock:
             progress['status'] = "Error"
             progress['done'] = True
             progress['error'] = message
     finally:
-        if writable_cookie_path:
-            try:
-                os.remove(writable_cookie_path)
-            except OSError:
-                pass
         download_lock.release()
 
 @app.route("/", methods=["GET", "POST"])
@@ -315,6 +280,7 @@ def index():
             progress['quality_requested'] = quality
             progress['quality_used'] = None
             progress['filename'] = None
+            progress['filenames'] = []
             progress['mode'] = mode
 
         threading.Thread(target=download_video, args=(url, quality, download_subs, mode, cookies_path), daemon=True).start()
@@ -345,9 +311,4 @@ if __name__ == "__main__":
     if os.path.exists('/data/data/com.termux'):
         os.system("termux-open-url http://127.0.0.1:5000/")
     
-    # Dynamically bind to the cloud provider's port, or default to 5000 locally
-    port = int(os.environ.get("PORT", 5000))
-    
-    # debug=True can cause threading/hook loops on some production platforms; 
-    # turn it off if you encounter strange background issues on Render.
-    app.run(host="0.0.0.0", port=port, debug=False)
+    app.run(host="0.0.0.0", port=5000, debug=False)
