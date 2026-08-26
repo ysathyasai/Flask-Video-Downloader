@@ -358,7 +358,7 @@
         document.getElementById('bar').style.width=pct+'%';
         document.getElementById('percent').innerText=pct+'%';
         document.getElementById('status').innerText=data.status||'Processing...';
-        document.getElementById('statusVal').innerText=pct===100?'✓ Done':'Processing';
+        document.getElementById('statusVal').innerText=data.error?'Error':(data.done?'✓ Done':'Processing');
         
         if(data.quality_requested){
           const req=data.quality_requested;

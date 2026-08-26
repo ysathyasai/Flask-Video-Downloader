@@ -268,6 +268,10 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
                 'YouTube requires cookies for this video. Export a valid cookies.txt file from your browser and paste its full path in the form, or set YT_DLP_COOKIES_PATH. '
                 'See https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies'
             )
+        elif 'The page needs to be reloaded' in message:
+            message = (
+                'YouTube rejected the cookie session. Export a fresh cookies.txt file while signed in to YouTube, replace the Render Secret File, and redeploy.'
+            )
         with progress_lock:
             progress['status'] = "Error"
             progress['done'] = True
