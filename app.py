@@ -103,10 +103,17 @@ def download_hook(d):
 def download_video(url, quality, download_subs, mode='video', cookies_path=None):
     """Download one media item and publish its state through ``progress``."""
     global last_video_filename
+    writable_cookie_path = None
     try:
         effective_cookies = get_effective_cookies_path(cookies_path)
         runtime = next((name for name in ('node', 'deno') if shutil.which(name)), None)
         has_ffmpeg = shutil.which('ffmpeg') is not None
+
+        if effective_cookies and effective_cookies.startswith('/etc/secrets/'):
+            writable_cookie_path = os.path.join('/tmp', 'yt-dlp-cookies.txt')
+            shutil.copyfile(effective_cookies, writable_cookie_path)
+            os.chmod(writable_cookie_path, 0o600)
+            effective_cookies = writable_cookie_path
 
         base_opts = {
             'progress_hooks': [download_hook],
@@ -279,6 +286,11 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
             progress['done'] = True
             progress['error'] = message
     finally:
+        if writable_cookie_path:
+            try:
+                os.remove(writable_cookie_path)
+            except OSError:
+                pass
         download_lock.release()
 
 @app.route("/", methods=["GET", "POST"])
