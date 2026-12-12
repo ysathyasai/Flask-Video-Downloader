@@ -29,18 +29,14 @@ progress = {
     'mode': 'video'
 }
 
-def get_effective_cookies_path(form_path=None):
+def get_effective_cookies_path():
+    """Only check the server’s fixed local configuration."""
     for path in (
         COOKIES_PATH,
         FALLBACK_COOKIES_PATH,
     ):
         if os.path.exists(path):
             return path
-
-    if form_path and str(form_path).strip():
-        form_path = os.path.expanduser(form_path)
-        if os.path.exists(form_path):
-            return form_path
 
     return None
 
@@ -114,11 +110,11 @@ class DownloadResultError(Exception):
     """An application-controlled message suitable for the progress page."""
 
 
-def download_video(url, quality, download_subs, mode='video', cookies_path=None):
+def download_video(url, quality, download_subs, mode='video'):
     """Download one media item and publish its state through ``progress``."""
     global last_video_filename
     try:
-        effective_cookies = get_effective_cookies_path(cookies_path)
+        effective_cookies = get_effective_cookies_path()
         runtime = next((name for name in ('node', 'deno') if shutil.which(name)), None)
         has_ffmpeg = shutil.which('ffmpeg') is not None
 
@@ -302,7 +298,6 @@ def index():
         quality = request.form.get("quality", DEFAULT_QUALITY)
         download_subs = request.form.get("subs") is not None
         mode = request.form.get("mode", "video")
-        cookies_path = request.form.get("cookies")
 
         errors = {}
         if not complete_media_url(url):
@@ -342,7 +337,7 @@ def index():
 
         try:
             worker = threading.Thread(
-                target=download_video, args=(url, quality, download_subs, mode, cookies_path), daemon=True
+                target=download_video, args=(url, quality, download_subs, mode), daemon=True
             )
             worker.start()
         except Exception:

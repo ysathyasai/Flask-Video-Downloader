@@ -78,6 +78,6 @@ class DownloadForm(unittest.TestCase):
             })
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.thread.call_args.kwargs["args"], (
-            "https://media.invalid/sample", "480", True, "audio", None,
+            "https://media.invalid/sample", "480", True, "audio",
         ))
         self.thread.return_value.start.assert_called_once()
