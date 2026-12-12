@@ -1,3 +1,4 @@
+import math
 import os
 import shutil
 import threading
@@ -59,45 +60,52 @@ def downloaded_files(info, ydl, extension):
             files.append(output)
     return files
 
+def nonnegative_number(value):
+    """Treat missing, non-finite, and negative telemetry as unknown."""
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        return None
+    try:
+        number = float(value)
+    except (ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) and number >= 0 else None
+
+
+def download_percentage(event):
+    formatted = event.get('_percent_str')
+    if isinstance(formatted, str):
+        formatted = formatted.strip().removesuffix('%')
+    for value in (formatted, event.get('percent')):
+        percent = nonnegative_number(value)
+        if percent is not None:
+            return int(min(100, percent))
+
+    downloaded = nonnegative_number(event.get('downloaded_bytes'))
+    if downloaded is not None:
+        for key in ('total_bytes', 'total_bytes_estimate'):
+            total = nonnegative_number(event.get(key))
+            if total:
+                return int(min(downloaded, total) / total * 100)
+    return None
+
+
 def download_hook(d):
     with progress_lock:
-        try:
-            if d['status'] == 'downloading':
-                percent = 0
-                percent_str = d.get('_percent_str') or d.get('percent') or '0.0%'
-                if isinstance(percent_str, str):
-                    try:
-                        percent = float(percent_str.replace('%', '').strip())
-                    except ValueError:
-                        percent = 0
-                elif isinstance(percent_str, (int, float)):
-                    percent = float(percent_str)
-
-                total_bytes = d.get('total_bytes') or d.get('total_bytes_estimate')
-                downloaded_bytes = d.get('downloaded_bytes')
-                if percent == 0 and downloaded_bytes and total_bytes:
-                    try:
-                        percent = float(downloaded_bytes) / float(total_bytes) * 100
-                    except Exception:
-                        percent = 0
-
-                progress['percent'] = max(0, min(100, int(percent)))
-                speed = d.get('speed')
-                eta = d.get('eta')
-                parts = [f'Downloading... {progress["percent"]}%']
-                if speed:
-                    parts.append(f'{speed/1024:.1f} KB/s')
-                if eta is not None:
-                    parts.append(f'ETA {int(eta)}s')
-                progress['status'] = ' · '.join(parts)
-                progress['done'] = False
-            elif d['status'] == 'finished':
-                progress['percent'] = 100
-                progress['status'] = 'Processing file...'
-                progress['done'] = False
-        except Exception as e:
-            progress['status'] = f"Error in hook: {e}"
-            progress['done'] = True
+        if d.get('status') == 'downloading':
+            percent = download_percentage(d)
+            if percent is not None:
+                progress['percent'] = percent
+            speed = nonnegative_number(d.get('speed'))
+            eta = nonnegative_number(d.get('eta'))
+            parts = [f'Downloading... {progress["percent"]}%']
+            if speed:
+                parts.append(f'{speed / 1024:.1f} KB/s')
+            if eta is not None:
+                parts.append(f'ETA {int(eta)}s')
+            progress['status'] = ' · '.join(parts)
+            progress['done'] = False
+        elif d.get('status') == 'finished':
+            progress.update(percent=100, status='Processing file...', done=False)
 
 def download_video(url, quality, download_subs, mode='video', cookies_path=None):
     """Download one media item and publish its state through ``progress``."""
