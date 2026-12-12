@@ -287,6 +287,9 @@
       <div class="header">
         <h1 class="title">📥 DOWNLOADING</h1>
         <p class="subtitle">Your file is being processed. Please wait...</p>
+        {% if submission_notice %}
+          <p class="subtitle" role="status">{{ submission_notice }}</p>
+        {% endif %}
       </div>
 
       <div class="progress-section">
