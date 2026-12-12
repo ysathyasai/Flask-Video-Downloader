@@ -39,3 +39,9 @@ class ProgressPolling(unittest.TestCase):
 
     def test_video_quality_distinguishes_maximum_and_automatic(self):
         self.scenario("videoQualityDistinguishesMaximumAndAutomatic")
+
+    def test_accessible_progress_value_and_nonrepeating_completion_status(self):
+        self.scenario("progressSemanticsDoNotAnnounceEveryPoll")
+
+    def test_failed_download_updates_live_summary_and_detailed_error(self):
+        self.scenario("failureSummaryChangesOnceAndPreservesErrorDetail")

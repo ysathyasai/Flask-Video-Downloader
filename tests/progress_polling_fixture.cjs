@@ -7,7 +7,10 @@ const script = fs.readFileSync('templates/progress.html', 'utf8').match(/<script
 function fixture() {
   const elements = new Map();
   const node = () => ({
-    style: {}, children: [],
+    style: {}, children: [], attributes: {}, textWrites: 0,
+    setAttribute(name, value) { this.attributes[name] = String(value); },
+    set innerText(value) { this.text = value; this.textWrites += 1; },
+    get innerText() { return this.text; },
     appendChild(child) { this.children.push(child); },
     set textContent(value) { if (value === '') this.children = []; },
     removeAttribute(name) { delete this[name]; },
@@ -152,9 +155,40 @@ async function videoQualityDistinguishesMaximumAndAutomatic() {
   assert.equal(f.elements.get('used').innerText, 'Automatic');
 }
 
+async function progressSemanticsDoNotAnnounceEveryPoll() {
+  const f = fixture();
+  f.runLoad();
+  await f.respond(0, {percent: 12, status: 'Downloading 12%', done: false});
+  const summary = f.elements.get('statusVal');
+  const progress = f.elements.get('progress-meter');
+  assert.ok(progress, 'named progress bar updated');
+  assert.equal(progress.attributes['aria-valuenow'], '12');
+  assert.equal(summary.innerText, 'Processing');
+  assert.equal(summary.textWrites, 1);
+  f.tick(300);
+  await f.respond(1, {percent: 41, status: 'Downloading 41%', done: false});
+  assert.equal(progress.attributes['aria-valuenow'], '41');
+  assert.equal(summary.textWrites, 1, 'unchanged summary is not rewritten');
+  f.tick(300);
+  await f.respond(2, {percent: 100, done: true});
+  assert.equal(progress.attributes['aria-valuenow'], '100');
+  assert.equal(summary.innerText, 'Download complete');
+  assert.equal(summary.textWrites, 2);
+}
+
+async function failureSummaryChangesOnceAndPreservesErrorDetail() {
+  const f = fixture();
+  f.runLoad();
+  await f.respond(0, {percent: 25, done: true, error: 'Could not create a file.'});
+  assert.equal(f.elements.get('statusVal').innerText, 'Download failed');
+  assert.equal(f.elements.get('statusVal').textWrites, 1);
+  assert.equal(f.elements.get('err').innerText, 'Could not create a file.');
+}
+
 const scenarios = {
   serializedPolling, recoversAfterTimeout, ignoresUnsuccessfulSnapshot,
   unavailableOutputNeverAppears, singleOutputHasOneLink, multipleOutputsHaveDistinctLinks,
   audioDoesNotDisplayVideoResolution, videoQualityDistinguishesMaximumAndAutomatic,
+  progressSemanticsDoNotAnnounceEveryPoll, failureSummaryChangesOnceAndPreservesErrorDetail,
 };
 scenarios[process.argv[2]]().catch(error => { console.error(error); process.exitCode = 1; });
