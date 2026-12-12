@@ -268,9 +268,10 @@ def index():
         cookies_path = request.form.get("cookies")
 
         if not download_lock.acquire(blocking=False):
-            with progress_lock:
-                progress['status'] = 'A download is already in progress.'
-            return render_template("progress.html")
+            return render_template(
+                "progress.html",
+                submission_notice="A download is already running. No second job was started.",
+            ), 409
 
         with progress_lock:
             progress['status'] = 'Starting...'
@@ -283,7 +284,18 @@ def index():
             progress['filenames'] = []
             progress['mode'] = mode
 
-        threading.Thread(target=download_video, args=(url, quality, download_subs, mode, cookies_path), daemon=True).start()
+        try:
+            worker = threading.Thread(
+                target=download_video, args=(url, quality, download_subs, mode, cookies_path), daemon=True
+            )
+            worker.start()
+        except Exception:
+            try:
+                with progress_lock:
+                    progress.update(status="Error", done=True, error="Could not start the download. Please try again.")
+            finally:
+                download_lock.release()
+            return render_template("progress.html"), 503
 
         return render_template("progress.html")
 
