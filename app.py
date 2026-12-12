@@ -3,7 +3,7 @@ import os
 import shutil
 import threading
 from urllib.parse import urlsplit
-from flask import Flask, abort, request, render_template, send_from_directory, jsonify
+from flask import Flask, abort, request, render_template, send_from_directory, jsonify, redirect, url_for
 import yt_dlp
 
 app = Flask(__name__)
@@ -357,9 +357,17 @@ def index():
                 download_lock.release()
             return render_template("progress.html"), 503
 
-        return render_template("progress.html")
+        return redirect(url_for("job_page"), code=303)
 
     return render_download_form()
+
+@app.get("/job")
+def job_page():
+    with progress_lock:
+        has_job = progress["status"] != "Waiting..."
+    if not has_job:
+        return redirect(url_for("index"))
+    return render_template("progress.html")
 
 @app.route("/progress")
 def progress_status():

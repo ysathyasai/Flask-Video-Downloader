@@ -80,7 +80,7 @@ class DownloadForm(unittest.TestCase):
     def test_video_remains_available_without_audio_tools(self):
         with patch.object(app.shutil, "which", return_value=None):
             response = self.client.post("/", data={"url": "https://media.invalid/sample", "mode": "video"})
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 303)
         self.thread.return_value.start.assert_called_once()
 
     def test_valid_audio_options_are_forwarded_with_trimmed_url(self):
@@ -88,7 +88,7 @@ class DownloadForm(unittest.TestCase):
             response = self.client.post("/", data={
                 "url": "  https://media.invalid/sample  ", "mode": "audio", "quality": "480", "subs": "on",
             })
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 303)
         self.assertEqual(self.thread.call_args.kwargs["args"], (
             "https://media.invalid/sample", "480", True, "audio",
         ))
