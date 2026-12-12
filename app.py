@@ -44,7 +44,7 @@ progress_lock = threading.Lock()
 download_lock = threading.Lock()
 last_video_filename = None
 
-def downloaded_files(info, ydl, extension):
+def downloaded_files(info, ydl, converted_extension=None):
     """Return distinct regular output files in playlist order."""
     entries = info.get('entries') if info.get('_type') == 'playlist' else [info]
     files = []
@@ -52,7 +52,11 @@ def downloaded_files(info, ydl, extension):
     for entry in entries or []:
         if not entry:
             continue
-        output = os.path.splitext(ydl.prepare_filename(entry))[0] + extension
+        output = ydl.prepare_filename(entry)
+        if not output:
+            continue
+        if converted_extension:
+            output = os.path.splitext(output)[0] + converted_extension
         output_key = os.path.normcase(os.path.normpath(output))
         if output_key not in seen and os.path.isfile(output) and not os.path.islink(output):
             seen.add(output_key)
@@ -238,7 +242,7 @@ def download_video(url, quality, download_subs, mode='video'):
                 info = ydl.extract_info(url, download=True)
                 if not info:
                     raise DownloadResultError('No metadata was returned for the requested video.')
-                files = downloaded_files(info, ydl, '.mp4')
+                files = downloaded_files(info, ydl)
                 if not files:
                     raise DownloadResultError('The download finished without creating a video file.')
                 last_video_filename = files[-1]

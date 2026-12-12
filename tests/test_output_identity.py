@@ -13,10 +13,11 @@ import app
 
 
 class OutputIdentity(unittest.TestCase):
-    def run_playlist(self, mode, identities, extension):
+    def run_playlist(self, mode, identities, extension, *, have_ffmpeg=True):
         entries = [
             {"title": "Same title", "extractor_key": provider, "id": identifier,
-             "ext": "source", "formats": [], "body": str(index).encode()}
+             "ext": extension[1:] if mode == "video" else "source",
+             "formats": [], "body": str(index).encode()}
             for index, (provider, identifier) in enumerate(identities, 1)
         ]
         metadata = {"_type": "playlist", "entries": entries}
@@ -26,6 +27,9 @@ class OutputIdentity(unittest.TestCase):
 
         @contextmanager
         def fake_downloader(opts):
+            if mode == "video" and not have_ffmpeg:
+                self.assertNotIn("merge_output_format", opts)
+
             def prepare_filename(entry):
                 return opts["outtmpl"] % entry
 
@@ -45,7 +49,7 @@ class OutputIdentity(unittest.TestCase):
             patch.object(app, "last_video_filename", None),
             patch.object(app, "download_lock", lock),
             patch.object(app, "get_effective_cookies_path", return_value=None),
-            patch.object(app.shutil, "which", return_value="/fixture/tool"),
+            patch.object(app.shutil, "which", return_value="/fixture/tool" if have_ffmpeg else None),
             patch.object(app.yt_dlp, "YoutubeDL", side_effect=fake_downloader, create=True),
         ):
             app.download_video("https://media.invalid/playlist", "720", False, mode)
@@ -70,3 +74,6 @@ class OutputIdentity(unittest.TestCase):
 
     def test_same_title_audio_items_from_distinct_sources_keep_both_outputs(self):
         self.run_playlist("audio", [("First", "same"), ("Second", "same")], ".mp3")
+
+    def test_completed_webm_video_is_served_without_ffmpeg(self):
+        self.run_playlist("video", [("Fixture", "webm")], ".webm", have_ffmpeg=False)
