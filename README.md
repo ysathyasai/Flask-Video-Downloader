@@ -69,6 +69,7 @@ only need Docker because the image includes Node.js and FFmpeg.
 ```text
 node --version
 ffmpeg -version
+ffprobe -version
 ```
 
 ### 🪟 Windows
@@ -233,8 +234,9 @@ place it in the project folder. Restart the app after replacing it.
 **No JavaScript runtime:** Install Node.js, restart the terminal, and verify
 `node --version`.
 
-**FFmpeg is missing:** Install FFmpeg and restart the app. Without it, the app
-uses a single format when possible instead of merging separate streams.
+**MP3 mode needs FFmpeg and ffprobe:** Make both commands available on the
+app's PATH and retry. In Video mode, the app can use a single combined format
+when FFmpeg is unavailable.
 
 **A download is already in progress:** The app allows one active job at a time
 to prevent temporary files from overwriting each other.

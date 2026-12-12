@@ -20,7 +20,8 @@ python -m pip install -r requirements.txt
 ```
 
 For best YouTube format support, install Node.js. FFmpeg is needed to merge
-separate video and audio streams.
+separate video and audio streams. MP3 conversion requires both the
+`ffmpeg` and `ffprobe` executables on the app’s PATH.
 
 ```powershell
 winget install OpenJS.NodeJS
@@ -32,6 +33,7 @@ Restart PowerShell after installing either tool, then verify:
 ```powershell
 node --version
 ffmpeg -version
+ffprobe -version
 ```
 
 ## Run
