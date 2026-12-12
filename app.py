@@ -228,7 +228,10 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
 
             with progress_lock:
                 progress['quality_used'] = str(chosen_height) if chosen_height else 'best'
-                progress['status'] = f"Selected quality: {progress['quality_used']}p (requested: {quality})"
+                progress['status'] = (
+                    f"Selecting video up to {chosen_height}p."
+                    if chosen_height else "Selecting video quality automatically."
+                )
 
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(url, download=True)

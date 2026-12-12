@@ -308,7 +308,7 @@
           <div class="stat-value" id="req">-</div>
         </div>
         <div class="stat">
-          <div class="stat-label">Used</div>
+          <div class="stat-label">Selection</div>
           <div class="stat-value" id="used">-</div>
         </div>
         <div class="stat">
@@ -369,15 +369,20 @@
         document.getElementById('status').innerText=data.status||'Processing...';
         document.getElementById('statusVal').innerText=data.error?'Error':(data.done?'✓ Done':'Processing');
         
-        if(data.quality_requested){
-          const req=data.quality_requested;
-          document.getElementById('req').innerText=(req.toString().endsWith('p')?req:req+'p');
+        const req=document.getElementById('req');
+        const selected=document.getElementById('used');
+        if(data.mode==='audio'){
+          req.innerText='Audio only';
+          selected.innerText=data.quality_used?'Best available audio':'-';
+        }else{
+          const requested=String(data.quality_requested??'');
+          const used=String(data.quality_used??'');
+          req.innerText=/^[1-9][0-9]*$/.test(requested)?requested+'p':'-';
+          selected.innerText=/^[1-9][0-9]*$/.test(used)
+            ? 'Up to '+used+'p'
+            : used==='best'?'Automatic':'-';
         }
-        if(data.quality_used){
-          const used=data.quality_used;
-          document.getElementById('used').innerText=(used.toString().endsWith('p')?used:used+'p');
-        }
-        
+
         if(data.mode){
           document.getElementById('modeVal').innerText=data.mode.toUpperCase();
         }

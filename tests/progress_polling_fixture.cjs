@@ -133,8 +133,28 @@ async function multipleOutputsHaveDistinctLinks() {
   ]);
 }
 
+async function audioDoesNotDisplayVideoResolution() {
+  const f = fixture();
+  f.runLoad();
+  await f.respond(0, {mode: 'audio', quality_requested: '2160', quality_used: 'Best Available'});
+  assert.equal(f.elements.get('req').innerText, 'Audio only');
+  assert.equal(f.elements.get('used').innerText, 'Best available audio');
+}
+
+async function videoQualityDistinguishesMaximumAndAutomatic() {
+  const f = fixture();
+  f.runLoad();
+  await f.respond(0, {mode: 'video', quality_requested: '1080', quality_used: '720'});
+  assert.equal(f.elements.get('req').innerText, '1080p');
+  assert.equal(f.elements.get('used').innerText, 'Up to 720p');
+  f.tick(300);
+  await f.respond(1, {mode: 'video', quality_requested: '1080', quality_used: 'best'});
+  assert.equal(f.elements.get('used').innerText, 'Automatic');
+}
+
 const scenarios = {
   serializedPolling, recoversAfterTimeout, ignoresUnsuccessfulSnapshot,
   unavailableOutputNeverAppears, singleOutputHasOneLink, multipleOutputsHaveDistinctLinks,
+  audioDoesNotDisplayVideoResolution, videoQualityDistinguishesMaximumAndAutomatic,
 };
 scenarios[process.argv[2]]().catch(error => { console.error(error); process.exitCode = 1; });
