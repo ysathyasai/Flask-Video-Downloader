@@ -107,6 +107,10 @@ def download_hook(d):
         elif d.get('status') == 'finished':
             progress.update(percent=100, status='Processing file...', done=False)
 
+class DownloadResultError(Exception):
+    """An application-controlled message suitable for the progress page."""
+
+
 def download_video(url, quality, download_subs, mode='video', cookies_path=None):
     """Download one media item and publish its state through ``progress``."""
     global last_video_filename
@@ -164,10 +168,10 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
             with yt_dlp.YoutubeDL(base_opts) as ydl:
                 info = ydl.extract_info(url, download=True)
                 if not info:
-                    raise RuntimeError('yt-dlp could not download this media or returned no metadata.')
+                    raise DownloadResultError('No metadata was returned for the requested audio.')
                 files = downloaded_files(info, ydl, '.mp3')
                 if not files:
-                    raise RuntimeError('yt-dlp completed without producing an audio file.')
+                    raise DownloadResultError('The download finished without creating an audio file.')
                 last_video_filename = files[-1]
                 with progress_lock:
                     progress['filenames'] = [os.path.basename(path) for path in files]
@@ -187,7 +191,7 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
             with yt_dlp.YoutubeDL(probe_opts) as ydl_probe:
                 info = ydl_probe.extract_info(url, download=False)
             if not info:
-                raise RuntimeError('yt-dlp returned no video metadata.')
+                raise DownloadResultError('No metadata was returned for the requested video.')
 
             is_playlist = info.get('_type') == 'playlist'
             probe_info = next((entry for entry in info.get('entries', []) if entry), info) if is_playlist else info
@@ -236,10 +240,10 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(url, download=True)
                 if not info:
-                    raise RuntimeError('yt-dlp could not download this video or returned no metadata.')
+                    raise DownloadResultError('No metadata was returned for the requested video.')
                 files = downloaded_files(info, ydl, '.mp4')
                 if not files:
-                    raise RuntimeError('yt-dlp completed without producing a video file.')
+                    raise DownloadResultError('The download finished without creating a video file.')
                 last_video_filename = files[-1]
                 with progress_lock:
                     progress['filenames'] = [os.path.basename(path) for path in files]
@@ -252,21 +256,14 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
             progress['error'] = ''
             if last_video_filename:
                 progress['filename'] = os.path.basename(last_video_filename)
-    except Exception as e:
-        message = str(e)
-        if 'Sign in to confirm you’re not a bot' in message or 'Sign in to confirm you are not a bot' in message:
-            message = (
-                'YouTube requires cookies for this video. Export a valid cookies.txt file from your browser and place it in the project folder. '
-                'See https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies'
-            )
-        elif 'The page needs to be reloaded' in message:
-            message = (
-                'YouTube rejected the cookie session. Export a fresh cookies.txt file while signed in to YouTube and replace the local copy.'
-            )
+    except Exception as error:
+        if isinstance(error, DownloadResultError):
+            message = str(error)
+        else:
+            app.logger.warning("Download worker failed (%s)", type(error).__name__)
+            message = "The download could not be completed. Check the URL and try again."
         with progress_lock:
-            progress['status'] = "Error"
-            progress['done'] = True
-            progress['error'] = message
+            progress.update(status="Error", done=True, error=message, filename=None, filenames=[])
     finally:
         download_lock.release()
 
