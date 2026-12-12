@@ -214,6 +214,13 @@ can expire and may need to be exported again.
 
 ## Download locations
 
+The web download link serves files reported by the current successful job.
+It is not a browser for the Download folder or for earlier results. Files
+already saved on disk can still be opened directly on your device.
+
+Run the local route tests with `python -B -m unittest discover -s tests -v`.
+They use temporary files and never contact a media provider.
+
 - Windows, macOS, and Linux: `downloads/` in the project folder.
 - Docker: the same host `downloads/` folder through the Compose mount.
 - Termux: `~/storage/shared/Download`.

@@ -1,7 +1,7 @@
 import os
 import shutil
 import threading
-from flask import Flask, request, render_template, send_file, jsonify
+from flask import Flask, abort, request, render_template, send_from_directory, jsonify
 import yt_dlp
 
 app = Flask(__name__)
@@ -294,15 +294,24 @@ def progress_status():
     with progress_lock:
         return jsonify(progress)
 
-@app.route("/download/<path:filename>")
+@app.route("/download/<filename>")
 def download_file(filename):
-    # Securely point to the file directly inside your downloads directory
-    target_file = os.path.join(DOWNLOADS_DIR, filename)
-    
-    if os.path.exists(target_file):
-        return send_file(target_file, as_attachment=True)
-    else:
-        return f"File '{filename}' not found on the server.", 404
+    # Only the finished job's published outputs can be downloaded.
+    with progress_lock:
+        if not progress.get("done") or progress.get("error") or filename not in progress.get("filenames", ()):
+            abort(404)
+
+    # A request only selects an enumerated result; it never supplies a file path.
+    try:
+        with os.scandir(DOWNLOADS_DIR) as entries:
+            match = next((entry for entry in entries
+                          if entry.name == filename and entry.is_file(follow_symlinks=False)), None)
+    except OSError:
+        abort(404)
+    if match is None:
+        abort(404)
+    return send_from_directory(DOWNLOADS_DIR, match.name, as_attachment=True)
+
 
 if __name__ == "__main__":
     os.makedirs(DOWNLOADS_DIR, exist_ok=True)
