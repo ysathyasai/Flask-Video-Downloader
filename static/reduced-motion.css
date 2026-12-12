@@ -1,0 +1,11 @@
+@media (prefers-reduced-motion: reduce) {
+  /* Override the animated component styles without hiding status or controls. */
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .stars {
+    display: none;
+  }
+}
