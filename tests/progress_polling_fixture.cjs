@@ -1,0 +1,98 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const script = fs.readFileSync('templates/progress.html', 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+
+function fixture() {
+  const elements = new Map();
+  const node = () => ({style: {}, appendChild() {}});
+  const requests = [];
+  const intervals = new Map();
+  const timeouts = new Map();
+  let nextId = 1;
+  let load;
+  vm.runInNewContext(script, {
+    document: {
+      createElement: node,
+      getElementById(id) {
+        if (!elements.has(id)) elements.set(id, node());
+        return elements.get(id);
+      },
+    },
+    fetch(url, {signal} = {}) {
+      assert.equal(url, '/progress');
+      return new Promise((resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason), {once: true});
+        requests.push(resolve);
+      });
+    },
+    AbortController,
+    setInterval(fn, ms) { intervals.set(nextId, {fn, ms}); return nextId++; },
+    clearInterval(id) { intervals.delete(id); },
+    setTimeout(fn, ms) { timeouts.set(nextId, {fn, ms}); return nextId++; },
+    clearTimeout(id) { timeouts.delete(id); },
+    window: {addEventListener(type, fn) { if (type === 'load') load = fn; }},
+    console: {error() {}},
+  });
+  return {
+    elements, requests, runLoad: () => load?.(),
+    tick(ms) {
+      for (const {fn, ms: delay} of [...intervals.values()]) {
+        if (delay === ms) fn();
+      }
+      for (const [id, {fn, ms: delay}] of [...timeouts]) {
+        if (delay === ms && timeouts.delete(id)) fn();
+      }
+    },
+    async respond(index, data, ok = true) {
+      requests[index]({ok, status: ok ? 200 : 503, json: async () => data});
+      await flush();
+    },
+  };
+}
+
+function flush() {
+  return new Promise(resolve => setImmediate(resolve));
+}
+
+async function serializedPolling() {
+  const f = fixture();
+  f.runLoad();
+  f.tick(300);
+  f.tick(300);
+  assert.equal(f.requests.length, 1, 'a slow poll must not overlap another');
+  await f.respond(0, {percent: 34, status: 'Downloading', done: false});
+  assert.equal(f.elements.get('percent').innerText, '34%');
+  f.tick(300);
+  assert.equal(f.requests.length, 2);
+  await f.respond(1, {percent: 100, status: 'Completed!', done: true});
+  f.tick(300);
+  assert.equal(f.requests.length, 2, 'terminal response ends polling');
+  assert.equal(f.elements.get('percent').innerText, '100%');
+}
+
+async function recoversAfterTimeout() {
+  const f = fixture();
+  f.runLoad();
+  f.tick(5000);
+  await flush();
+  f.tick(300);
+  assert.equal(f.requests.length, 2, 'a timed-out poll must allow a retry');
+  await f.respond(1, {percent: 100, status: 'Completed!', done: true});
+  await f.respond(0, {percent: 18, status: 'Downloading', done: false});
+  assert.equal(f.elements.get('percent').innerText, '100%');
+}
+
+async function ignoresUnsuccessfulSnapshot() {
+  const f = fixture();
+  f.runLoad();
+  await f.respond(0, {percent: 100, status: 'Gateway unavailable', done: true}, false);
+  f.tick(300);
+  assert.equal(f.requests.length, 2, 'unsuccessful status must not end polling');
+  await f.respond(1, {percent: 35, status: 'Downloading', done: false});
+  assert.equal(f.elements.get('percent').innerText, '35%');
+}
+
+const scenarios = {serializedPolling, recoversAfterTimeout, ignoresUnsuccessfulSnapshot};
+scenarios[process.argv[2]]().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,0 +1,26 @@
+from pathlib import Path
+import shutil
+import subprocess
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = Path(__file__).with_name("progress_polling_fixture.cjs")
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is required for progress-script tests")
+class ProgressPolling(unittest.TestCase):
+    def scenario(self, name):
+        # Run the page's actual embedded script against fake DOM, clock and fetch.
+        result = subprocess.run(
+            ["node", str(FIXTURE), name], cwd=ROOT, capture_output=True, text=True, timeout=8,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+
+    def test_polling_never_overlaps_and_stops_after_completion(self):
+        self.scenario("serializedPolling")
+
+    def test_polling_times_out_stalled_requests_and_retries(self):
+        self.scenario("recoversAfterTimeout")
+
+    def test_polling_retries_non_success_http_responses(self):
+        self.scenario("ignoresUnsuccessfulSnapshot")
