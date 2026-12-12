@@ -295,10 +295,10 @@
 
       <div class="progress-section">
         <div class="progress-label">
-          <span>Progress</span>
+          <span id="progress-name">Progress</span>
           <span id="percent">0%</span>
         </div>
-        <div class="progress-bar">
+        <div class="progress-bar" id="progress-meter" role="progressbar" aria-labelledby="progress-name" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="progress-fill" id="bar"></div>
         </div>
       </div>
@@ -314,7 +314,7 @@
         </div>
         <div class="stat">
           <div class="stat-label">Status</div>
-          <div class="stat-value" id="statusVal">Starting</div>
+          <div class="stat-value" id="statusVal" role="status" aria-atomic="true">Starting</div>
         </div>
         <div class="stat">
           <div class="stat-label">Mode</div>
@@ -366,11 +366,15 @@
         if(!r.ok) throw new Error('Progress request failed: '+r.status);
         const data=await r.json();
         
-        const pct=Math.max(0,Math.min(100,parseInt(data.percent||0)));
+        const value=Number(data.percent);
+        const pct=Number.isFinite(value)?Math.max(0,Math.min(100,Math.trunc(value))):0;
         document.getElementById('bar').style.width=pct+'%';
         document.getElementById('percent').innerText=pct+'%';
+        document.getElementById('progress-meter').setAttribute('aria-valuenow',String(pct));
         document.getElementById('status').innerText=data.status||'Processing...';
-        document.getElementById('statusVal').innerText=data.error?'Error':(data.done?'✓ Done':'Processing');
+        const summary=document.getElementById('statusVal');
+        const summaryText=data.error?'Download failed':(data.done?'Download complete':'Processing');
+        if(summary.innerText!==summaryText) summary.innerText=summaryText;
         
         const req=document.getElementById('req');
         const selected=document.getElementById('used');
