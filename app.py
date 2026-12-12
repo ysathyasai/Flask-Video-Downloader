@@ -110,6 +110,24 @@ def download_hook(d):
         elif d.get('status') == 'finished':
             progress.update(percent=100, status='Processing file...', done=False)
 
+def select_video_height(formats, requested, can_merge):
+    """Choose the best eligible height under the request, or the nearest above it."""
+    heights = set()
+    for entry in formats or []:
+        if not isinstance(entry, dict) or entry.get('vcodec') == 'none':
+            continue
+        if not can_merge and entry.get('acodec') == 'none':
+            continue
+        height = entry.get('height')
+        if type(height) is int and height > 0:
+            heights.add(height)
+    if not heights:
+        return None
+    if requested is None:
+        return max(heights)
+    return max((height for height in heights if height <= requested), default=min(heights))
+
+
 class DownloadResultError(Exception):
     """An application-controlled message suitable for the progress page."""
 
@@ -196,18 +214,7 @@ def download_video(url, quality, download_subs, mode='video'):
 
             is_playlist = info.get('_type') == 'playlist'
             probe_info = next((entry for entry in info.get('entries', []) if entry), info) if is_playlist else info
-            formats = probe_info.get('formats', [])
-            available_heights = sorted({f.get('height') for f in formats if f.get('height')}, reverse=True)
-
-            chosen_height = None
-            if requested_int is not None and available_heights:
-                for h in available_heights:
-                    if h <= requested_int:
-                        chosen_height = h
-                        break
-
-            if chosen_height is None and available_heights:
-                chosen_height = available_heights[0]
+            chosen_height = select_video_height(probe_info.get('formats'), requested_int, has_ffmpeg)
 
             if has_ffmpeg:
                 if chosen_height:
