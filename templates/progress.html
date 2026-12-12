@@ -355,8 +355,12 @@
     }
 
     async function updateProgress(){
+      let done=false;
+      const controller=new AbortController();
+      const deadline=setTimeout(()=>controller.abort(),5000);
       try{
-        const r=await fetch('/progress');
+        const r=await fetch('/progress',{signal:controller.signal,cache:'no-store'});
+        if(!r.ok) throw new Error('Progress request failed: '+r.status);
         const data=await r.json();
         
         const pct=Math.max(0,Math.min(100,parseInt(data.percent||0)));
@@ -401,17 +405,16 @@
           e.style.display='block';
         }
         
-        if(data.done){
-          clearInterval(interval);
-          document.getElementById('statusVal').innerText=data.error?'Error':'✓ Done';
-        }
+        done=data.done===true;
       }catch(e){
         console.error(e);
+      }finally{
+        clearTimeout(deadline);
+        if(!done) setTimeout(updateProgress,300);
       }
     }
-    
-    const interval=setInterval(updateProgress,300);
-    window.addEventListener('load',updateProgress);
+
+    window.addEventListener('load',updateProgress,{once:true});
   </script>
 </body>
 </html>
