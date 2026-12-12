@@ -18,6 +18,18 @@ class DownloadForm(unittest.TestCase):
         self.addCleanup(overrides.stop)
         self.thread = self.enterContext(patch.object(app.threading, "Thread"))
 
+    def test_native_selects_have_labels_options_and_defaults(self):
+        page = self.client.get("/").data
+        for field in ("mode", "quality"):
+            with self.subTest(field=field):
+                self.assertIn(f'<label for="{field}">'.encode(), page)
+                self.assertIn(f'<select id="{field}" name="{field}"'.encode(), page)
+        self.assertIn(b'<option value="video" selected>', page)
+        self.assertIn(b'<option value="audio">', page)
+        self.assertIn(b'<option value="2160" selected>', page)
+        for resolution in ("1440", "1080", "720", "480", "360"):
+            self.assertIn(f'<option value="{resolution}">'.encode(), page)
+
     def test_missing_and_plain_text_url_leave_progress_and_worker_untouched(self):
         before = self.state.copy()
         for data in ({}, {"url": "  "}, {"url": "just a title"}):
@@ -46,8 +58,8 @@ class DownloadForm(unittest.TestCase):
     def test_url_error_preserves_supported_form_options(self):
         response = self.client.post("/", data={"url": "sample", "mode": "audio", "quality": "480", "subs": "on"})
         self.assertEqual(response.status_code, 400)
-        self.assertIn(b'id="mode" name="mode" value="audio"', response.data)
-        self.assertIn(b'id="quality" name="quality" value="480"', response.data)
+        self.assertIn(b'<option value="audio" selected>', response.data)
+        self.assertIn(b'<option value="480" selected>', response.data)
         self.assertIn(b'id="subs" name="subs" checked', response.data)
 
     def test_missing_audio_tools_leave_form_and_progress_unchanged(self):
@@ -59,7 +71,7 @@ class DownloadForm(unittest.TestCase):
                 response = self.client.post("/", data={"url": "https://media.invalid/sample", "mode": "audio"})
                 self.assertEqual(response.status_code, 503)
                 self.assertIn(b"MP3 conversion needs FFmpeg and ffprobe", response.data)
-                self.assertIn(b'id="mode" name="mode" value="audio"', response.data)
+                self.assertIn(b'<option value="audio" selected>', response.data)
                 self.assertIn(b'value="https://media.invalid/sample"', response.data)
                 self.assertEqual(self.client.get("/progress").json, before)
         self.thread.assert_not_called()
