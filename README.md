@@ -201,7 +201,9 @@ Docker daemon on Android.
 
 Paste a playlist URL into the same URL field. The app downloads each item using
 the selected quality and lists a separate download link for every completed
-file. Audio mode works for playlists too.
+file. Audio mode works for playlists too. New output names include the media
+source and item ID, so items with the same title but different identities
+can be saved separately. Existing downloads are not renamed.
 
 ## YouTube cookies
 
