@@ -33,3 +33,9 @@ class ProgressPolling(unittest.TestCase):
 
     def test_multiple_published_results_have_distinct_links(self):
         self.scenario("multipleOutputsHaveDistinctLinks")
+
+    def test_audio_does_not_display_video_resolution(self):
+        self.scenario("audioDoesNotDisplayVideoResolution")
+
+    def test_video_quality_distinguishes_maximum_and_automatic(self):
+        self.scenario("videoQualityDistinguishesMaximumAndAutomatic")
