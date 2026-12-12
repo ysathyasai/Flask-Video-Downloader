@@ -49,14 +49,17 @@ download_lock = threading.Lock()
 last_video_filename = None
 
 def downloaded_files(info, ydl, extension):
-    """Return output files reported by yt-dlp that exist on disk."""
+    """Return distinct regular output files in playlist order."""
     entries = info.get('entries') if info.get('_type') == 'playlist' else [info]
     files = []
+    seen = set()
     for entry in entries or []:
         if not entry:
             continue
         output = os.path.splitext(ydl.prepare_filename(entry))[0] + extension
-        if os.path.exists(output):
+        output_key = os.path.normcase(os.path.normpath(output))
+        if output_key not in seen and os.path.isfile(output) and not os.path.islink(output):
+            seen.add(output_key)
             files.append(output)
     return files
 
