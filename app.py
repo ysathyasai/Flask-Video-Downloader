@@ -383,4 +383,5 @@ if __name__ == "__main__":
     if os.path.exists('/data/data/com.termux'):
         os.system("termux-open-url http://127.0.0.1:5000/")
     
-    app.run(host="0.0.0.0", port=5000, debug=False)
+    host = os.environ.get("DOWNLOADER_BIND_HOST") or "127.0.0.1"
+    app.run(host=host, port=5000, debug=False)

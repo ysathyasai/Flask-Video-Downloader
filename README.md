@@ -156,6 +156,9 @@ python app.py
 ```
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000).
+Direct Python and the supplied Compose setup accept connections from this
+device only. The app has no sign-in or separate user sessions; do not publish
+it to the internet.
 
 ## Optional `yt` shortcut
 
@@ -241,8 +244,10 @@ when FFmpeg is unavailable.
 **A download is already in progress:** The app allows one active job at a time
 to prevent temporary files from overwriting each other.
 
-**Port 5000 is already in use:** Stop the existing process, or change the host
-port in `compose.yaml` and the application port together.
+**Port 5000 is already in use:** Stop the existing process. For Compose, you
+can instead change the first port number in
+`127.0.0.1:5000:5000` and open localhost with the new port. Keep the last
+port number unchanged unless you also change the application's internal port.
 
 ## Project layout
 

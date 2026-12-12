@@ -44,7 +44,7 @@ From the project directory:
 python app.py
 ```
 
-Open http://127.0.0.1:5000 in your browser.
+Open http://127.0.0.1:5000 in your browser. This listener is local to your device.
 
 Downloads are saved to the project's `downloads` folder. On Termux, the app
 uses `~/storage/shared/Download` instead.
@@ -69,7 +69,8 @@ Install Docker Desktop, then run this single command from the project folder:
 docker compose up --build
 ```
 
-Open http://127.0.0.1:5000. The project folder is mounted into the container,
+Open http://127.0.0.1:5000. Compose publishes the port only on host localhost.
+The project folder is mounted into the container,
 so downloads and local cookies remain on your computer. Stop the app with
 `Ctrl+C`, then remove the stopped container with:
 
