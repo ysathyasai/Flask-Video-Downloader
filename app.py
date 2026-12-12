@@ -313,6 +313,13 @@ def index():
         if errors:
             return render_download_form(url, mode, quality, download_subs, errors), 400
 
+        if mode == "audio" and not all(shutil.which(name) for name in ("ffmpeg", "ffprobe")):
+            errors["mode"] = (
+                "MP3 conversion needs FFmpeg and ffprobe. Install both on the server, "
+                "or switch to Video."
+            )
+            return render_download_form(url, mode, quality, download_subs, errors), 503
+
         if not download_lock.acquire(blocking=False):
             return render_template(
                 "progress.html",

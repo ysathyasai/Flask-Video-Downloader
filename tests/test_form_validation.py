@@ -50,10 +50,32 @@ class DownloadForm(unittest.TestCase):
         self.assertIn(b'id="quality" name="quality" value="480"', response.data)
         self.assertIn(b'id="subs" name="subs" checked', response.data)
 
+    def test_missing_audio_tools_leave_form_and_progress_unchanged(self):
+        before = self.state.copy()
+        for available in (set(), {"ffmpeg"}, {"ffprobe"}):
+            with self.subTest(available=available), patch.object(
+                app.shutil, "which", side_effect=lambda name: name if name in available else None,
+            ):
+                response = self.client.post("/", data={"url": "https://media.invalid/sample", "mode": "audio"})
+                self.assertEqual(response.status_code, 503)
+                self.assertIn(b"MP3 conversion needs FFmpeg and ffprobe", response.data)
+                self.assertIn(b'id="mode" name="mode" value="audio"', response.data)
+                self.assertIn(b'value="https://media.invalid/sample"', response.data)
+                self.assertEqual(self.client.get("/progress").json, before)
+        self.thread.assert_not_called()
+        self.assertFalse(self.lock.locked())
+
+    def test_video_remains_available_without_audio_tools(self):
+        with patch.object(app.shutil, "which", return_value=None):
+            response = self.client.post("/", data={"url": "https://media.invalid/sample", "mode": "video"})
+        self.assertEqual(response.status_code, 200)
+        self.thread.return_value.start.assert_called_once()
+
     def test_valid_audio_options_are_forwarded_with_trimmed_url(self):
-        response = self.client.post("/", data={
-            "url": "  https://media.invalid/sample  ", "mode": "audio", "quality": "480", "subs": "on",
-        })
+        with patch.object(app.shutil, "which", side_effect=lambda name: name):
+            response = self.client.post("/", data={
+                "url": "  https://media.invalid/sample  ", "mode": "audio", "quality": "480", "subs": "on",
+            })
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.thread.call_args.kwargs["args"], (
             "https://media.invalid/sample", "480", True, "audio", None,
