@@ -1,0 +1,24 @@
+name: Flask offline checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  offline:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          python3 -m venv .test-venv
+          .test-venv/bin/python -m pip install --disable-pip-version-check --only-binary=:all: Flask==3.1.2
+      - name: Run offline route tests
+        run: .test-venv/bin/python -B -m unittest discover -s tests -v
