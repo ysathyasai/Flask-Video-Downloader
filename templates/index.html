@@ -359,35 +359,39 @@
       </div>
 
       <form method="post" action="/">
+        {% if errors %}
+        <ul role="alert">
+          {% for field, error in errors.items() %}
+          <li id="{{ field }}-error">{{ error }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
         <div class="form-group">
           <label for="url">Media URL</label>
-          <input type="text" id="url" name="url" placeholder="https://youtube.com/watch?v=..." required>
+          <input type="text" id="url" name="url" value="{{ url }}" inputmode="url" {% if errors.url %}aria-invalid="true" aria-describedby="url-error" {% endif %}placeholder="https://youtube.com/watch?v=..." required>
         </div>
 
         <div class="form-group">
           <label>Download Mode</label>
           <div class="mode-selector">
-            <button type="button" class="mode-btn active" data-mode="video">📹 VIDEO</button>
-            <button type="button" class="mode-btn" data-mode="audio">🎵 AUDIO (MP3)</button>
+            <button type="button" class="mode-btn{% if mode == 'video' %} active{% endif %}" data-mode="video">📹 VIDEO</button>
+            <button type="button" class="mode-btn{% if mode == 'audio' %} active{% endif %}" data-mode="audio">🎵 AUDIO (MP3)</button>
           </div>
-          <input type="hidden" id="mode" name="mode" value="video">
+          <input type="hidden" id="mode" name="mode" value="{{ mode }}">
         </div>
 
-        <div id="video-options" class="form-group">
+        <div id="video-options" class="form-group"{% if mode == 'audio' and not errors.quality %} style="display:none"{% endif %}>
           <label>Quality</label>
           <div class="quality-grid">
-            <button type="button" class="quality-opt selected" data-quality="2160">4K</button>
-            <button type="button" class="quality-opt" data-quality="1440">2K</button>
-            <button type="button" class="quality-opt" data-quality="1080">1080p</button>
-            <button type="button" class="quality-opt" data-quality="720">720p</button>
-            <button type="button" class="quality-opt" data-quality="480">480p</button>
-            <button type="button" class="quality-opt" data-quality="360">360p</button>
+            {% for value, label in quality_options.items() %}
+            <button type="button" class="quality-opt{% if value == quality %} selected{% endif %}" data-quality="{{ value }}">{{ label }}</button>
+            {% endfor %}
           </div>
-          <input type="hidden" id="quality" name="quality" value="2160">
+          <input type="hidden" id="quality" name="quality" value="{{ quality }}">
         </div>
 
         <div class="checkbox-group">
-          <input type="checkbox" id="subs" name="subs">
+          <input type="checkbox" id="subs" name="subs"{% if subs %} checked{% endif %}>
           <label for="subs">Download Subtitles (if available)</label>
         </div>
 
