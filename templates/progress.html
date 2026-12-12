@@ -278,9 +278,10 @@
       .stats{grid-template-columns:repeat(2,1fr)}
     }
   </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='reduced-motion.css') }}">
 </head>
 <body>
-  <div class="stars" id="starContainer"></div>
+  <div class="stars" id="starContainer" aria-hidden="true"></div>
   
   <div class="content">
     <div class="container">
@@ -344,14 +345,16 @@
 
   <script>
     // Generate random stars
-    const starContainer = document.getElementById('starContainer');
-    for(let i=0;i<50;i++){
-      const star = document.createElement('div');
-      star.className = 'star';
-      star.style.left = Math.random()*100+'%';
-      star.style.top = Math.random()*100+'%';
-      star.style.animationDelay = Math.random()*3+'s';
-      starContainer.appendChild(star);
+    if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+      const starContainer = document.getElementById('starContainer');
+      for(let i=0;i<50;i++){
+        const star = document.createElement('div');
+        star.className = 'star';
+        star.style.left = Math.random()*100+'%';
+        star.style.top = Math.random()*100+'%';
+        star.style.animationDelay = Math.random()*3+'s';
+        starContainer.appendChild(star);
+      }
     }
 
     async function updateProgress(){
