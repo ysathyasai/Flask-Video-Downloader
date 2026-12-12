@@ -1,6 +1,7 @@
 import os
 import shutil
 import threading
+from urllib.parse import urlsplit
 from flask import Flask, abort, request, render_template, send_from_directory, jsonify
 import yt_dlp
 
@@ -258,14 +259,51 @@ def download_video(url, quality, download_subs, mode='video', cookies_path=None)
     finally:
         download_lock.release()
 
+QUALITY_OPTIONS = {
+    "2160": "4K", "1440": "2K", "1080": "1080p", "720": "720p",
+    "480": "480p", "360": "360p",
+}
+DEFAULT_QUALITY = next(iter(QUALITY_OPTIONS))
+DOWNLOAD_MODES = ("video", "audio")
+
+
+def render_download_form(url="", mode="video", quality=DEFAULT_QUALITY, subs=False, errors=None):
+    return render_template(
+        "index.html", url=url, mode=mode, quality=quality, subs=subs,
+        quality_options=QUALITY_OPTIONS, errors=errors or {},
+    )
+
+
+def complete_media_url(url):
+    if not url or any(c.isspace() or ord(c) < 32 for c in url):
+        return False
+    try:
+        parsed = urlsplit(url)
+        return parsed.scheme in {"http", "https"} and bool(parsed.hostname)
+    except ValueError:
+        return False
+
+
 @app.route("/", methods=["GET", "POST"])
 def index():
     if request.method == "POST":
-        url = request.form.get("url")
-        quality = request.form.get("quality")
+        url = request.form.get("url", "").strip()
+        quality = request.form.get("quality", DEFAULT_QUALITY)
         download_subs = request.form.get("subs") is not None
         mode = request.form.get("mode", "video")
         cookies_path = request.form.get("cookies")
+
+        errors = {}
+        if not complete_media_url(url):
+            errors["url"] = "Enter a complete HTTP or HTTPS media URL."
+        if mode not in DOWNLOAD_MODES:
+            errors["mode"] = "Choose Video or Audio."
+            mode = "video"
+        if quality not in QUALITY_OPTIONS:
+            errors["quality"] = "Choose a listed video quality."
+            quality = DEFAULT_QUALITY
+        if errors:
+            return render_download_form(url, mode, quality, download_subs, errors), 400
 
         if not download_lock.acquire(blocking=False):
             return render_template(
@@ -299,7 +337,7 @@ def index():
 
         return render_template("progress.html")
 
-    return render_template("index.html")
+    return render_download_form()
 
 @app.route("/progress")
 def progress_status():
