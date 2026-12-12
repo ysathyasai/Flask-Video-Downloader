@@ -43,7 +43,9 @@ with Flask and yt-dlp.
 # ✨ Features
 
 - Download individual videos or complete playlists.
-- Select the best available format up to the requested quality.
+- Prefer the highest available resolution at or below your choice. When only
+  higher resolutions are available, use the nearest higher one. Without
+  FFmpeg, resolution selection considers combined video-and-audio formats.
 - Extract audio as MP3.
 - Download English subtitles when available.
 - Show live progress and provide browser download links.
