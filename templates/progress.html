@@ -357,6 +357,13 @@
       }
     }
 
+    const pollInterval=300;
+    let consecutiveFailures=0;
+    function setStatusSummary(message){
+      const summary=document.getElementById('statusVal');
+      if(summary.innerText!==message) summary.innerText=message;
+    }
+
     async function updateProgress(){
       let done=false;
       const controller=new AbortController();
@@ -372,9 +379,7 @@
         document.getElementById('percent').innerText=pct+'%';
         document.getElementById('progress-meter').setAttribute('aria-valuenow',String(pct));
         document.getElementById('status').innerText=data.status||'Processing...';
-        const summary=document.getElementById('statusVal');
-        const summaryText=data.error?'Download failed':(data.done?'Download complete':'Processing');
-        if(summary.innerText!==summaryText) summary.innerText=summaryText;
+        setStatusSummary(data.error?'Download failed':(data.done?'Download complete':'Processing'));
         
         const req=document.getElementById('req');
         const selected=document.getElementById('used');
@@ -429,11 +434,14 @@
         }
         
         done=data.done===true;
+        consecutiveFailures=0;
       }catch(e){
-        console.error(e);
+        consecutiveFailures=Math.min(consecutiveFailures+1,5);
+        if(consecutiveFailures>=2) setStatusSummary('Reconnecting…');
       }finally{
         clearTimeout(deadline);
-        if(!done) setTimeout(updateProgress,300);
+        const delay=pollInterval * (2 ** Math.max(consecutiveFailures-1,0));
+        if(!done) setTimeout(updateProgress,delay);
       }
     }
 

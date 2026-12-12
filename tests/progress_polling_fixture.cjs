@@ -185,10 +185,48 @@ async function failureSummaryChangesOnceAndPreservesErrorDetail() {
   assert.equal(f.elements.get('err').innerText, 'Could not create a file.');
 }
 
+async function repeatedFailuresBackOffAndRecover() {
+  const f = fixture();
+  f.runLoad();
+  await f.respond(0, {percent: 42, done: false});
+  f.tick(300);
+  await f.respond(1, {}, false);
+  f.tick(300);
+  await f.respond(2, {}, false);
+  const summary = f.elements.get('statusVal');
+  assert.equal(summary.innerText, 'Reconnecting…');
+  assert.equal(f.elements.get('percent').innerText, '42%');
+  f.tick(300);
+  assert.equal(f.requests.length, 3, 'repeated failures delay the next request');
+  f.tick(600);
+  await f.respond(3, {percent: 58, done: false});
+  assert.equal(summary.innerText, 'Processing');
+  assert.equal(f.elements.get('percent').innerText, '58%');
+  f.tick(300);
+  assert.equal(f.requests.length, 5, 'successful snapshot restores normal polling');
+  await f.respond(4, {percent: 100, done: true});
+  assert.equal(summary.innerText, 'Download complete');
+}
+
+async function repeatedFailuresCapDelayAndDoNotRewriteSummary() {
+  const f = fixture();
+  f.runLoad();
+  for (const [index, delay] of [300, 600, 1200, 2400, 4800, 4800, 4800].entries()) {
+    await f.respond(index, {}, false);
+    assert.equal(f.requests.length, index + 1);
+    f.tick(delay);
+    assert.equal(f.requests.length, index + 2, 'retry delay should be capped at 4800 ms');
+  }
+  const summary = f.elements.get('statusVal');
+  assert.equal(summary.innerText, 'Reconnecting…');
+  assert.equal(summary.textWrites, 1);
+}
+
 const scenarios = {
   serializedPolling, recoversAfterTimeout, ignoresUnsuccessfulSnapshot,
   unavailableOutputNeverAppears, singleOutputHasOneLink, multipleOutputsHaveDistinctLinks,
   audioDoesNotDisplayVideoResolution, videoQualityDistinguishesMaximumAndAutomatic,
   progressSemanticsDoNotAnnounceEveryPoll, failureSummaryChangesOnceAndPreservesErrorDetail,
+  repeatedFailuresBackOffAndRecover, repeatedFailuresCapDelayAndDoNotRewriteSummary,
 };
 scenarios[process.argv[2]]().catch(error => { console.error(error); process.exitCode = 1; });
