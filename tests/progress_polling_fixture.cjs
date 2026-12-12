@@ -6,7 +6,12 @@ const script = fs.readFileSync('templates/progress.html', 'utf8').match(/<script
 
 function fixture() {
   const elements = new Map();
-  const node = () => ({style: {}, appendChild() {}});
+  const node = () => ({
+    style: {}, children: [],
+    appendChild(child) { this.children.push(child); },
+    set textContent(value) { if (value === '') this.children = []; },
+    removeAttribute(name) { delete this[name]; },
+  });
   const requests = [];
   const intervals = new Map();
   const timeouts = new Map();
@@ -94,5 +99,42 @@ async function ignoresUnsuccessfulSnapshot() {
   assert.equal(f.elements.get('percent').innerText, '35%');
 }
 
-const scenarios = {serializedPolling, recoversAfterTimeout, ignoresUnsuccessfulSnapshot};
+async function unavailableOutputNeverAppears() {
+  const f = fixture();
+  f.runLoad();
+  await f.respond(0, {percent: 100, done: false, filenames: ['pending.mp4']});
+  assert.equal(f.elements.get('dl').style.display, 'none');
+  assert.deepEqual(f.elements.get('fileList').children, []);
+  f.tick(300);
+  await f.respond(1, {percent: 100, done: true, error: 'Could not complete', filenames: ['pending.mp4']});
+  assert.equal(f.elements.get('dl').style.display, 'none');
+  assert.deepEqual(f.elements.get('fileList').children, []);
+  assert.equal(f.elements.get('fname').innerText, 'No files available.');
+}
+
+async function singleOutputHasOneLink() {
+  const f = fixture();
+  f.runLoad();
+  await f.respond(0, {percent: 100, done: true, filenames: ['Sample clip.mp4']});
+  assert.equal(f.elements.get('dl').style.display, 'block');
+  assert.equal(f.elements.get('dl').href, '/download/Sample%20clip.mp4');
+  assert.deepEqual(f.elements.get('fileList').children, []);
+  assert.equal(f.elements.get('fname').innerText, 'Sample clip.mp4');
+}
+
+async function multipleOutputsHaveDistinctLinks() {
+  const f = fixture();
+  f.runLoad();
+  await f.respond(0, {percent: 100, done: true, filenames: ['first.mp4', 'next clip.mp4']});
+  assert.equal(f.elements.get('dl').style.display, 'none');
+  assert.equal(f.elements.get('dl').href, undefined);
+  assert.deepEqual(f.elements.get('fileList').children.map(link => link.href), [
+    '/download/first.mp4', '/download/next%20clip.mp4',
+  ]);
+}
+
+const scenarios = {
+  serializedPolling, recoversAfterTimeout, ignoresUnsuccessfulSnapshot,
+  unavailableOutputNeverAppears, singleOutputHasOneLink, multipleOutputsHaveDistinctLinks,
+};
 scenarios[process.argv[2]]().catch(error => { console.error(error); process.exitCode = 1; });

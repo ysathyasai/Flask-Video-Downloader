@@ -334,7 +334,7 @@
 
       <div id="err" class="error-msg"></div>
 
-      <a id="dl" class="cta" href="#">✓ Download Your File</a>
+      <a id="dl" class="cta">✓ Download Your File</a>
     </div>
   </div>
 
@@ -382,23 +382,34 @@
           document.getElementById('modeVal').innerText=data.mode.toUpperCase();
         }
         
-        const filenames=data.filenames|| (data.filename?[data.filename]:[]);
-        if(filenames.length){
-          document.getElementById('fname').innerText=filenames.length===1?filenames[0]:filenames.length+' files downloaded';
-          const fileList=document.getElementById('fileList');
-          fileList.innerHTML='';
-          filenames.forEach(filename=>{
-            const link=document.createElement('a');
-            link.href='/download/'+encodeURIComponent(filename);
-            link.innerText='Download '+filename;
-            link.style.display='block';
-            fileList.appendChild(link);
-          });
-          const d=document.getElementById('dl');
-          d.style.display=filenames.length===1?'block':'none';
-          d.href='/download/'+encodeURIComponent(filenames[0]);
+        // Match the server: only a completed, successful job publishes links.
+        const filenames=data.done===true && !data.error && Array.isArray(data.filenames)
+          ? data.filenames : [];
+        const fileList=document.getElementById('fileList');
+        const download=document.getElementById('dl');
+        const label=document.getElementById('fname');
+        fileList.textContent='';
+        if(filenames.length===1){
+          label.innerText=filenames[0];
+          download.href='/download/'+encodeURIComponent(filenames[0]);
+          download.style.display='block';
+        }else{
+          download.style.display='none';
+          download.removeAttribute('href');
+          if(filenames.length>1){
+            label.innerText=filenames.length+' files downloaded';
+            filenames.forEach(filename=>{
+              const link=document.createElement('a');
+              link.href='/download/'+encodeURIComponent(filename);
+              link.innerText='Download '+filename;
+              link.style.display='block';
+              fileList.appendChild(link);
+            });
+          }else{
+            label.innerText=data.done?'No files available.':'Waiting for file...';
+          }
         }
-        
+
         if(data.error){
           const e=document.getElementById('err');
           e.innerText=data.error;

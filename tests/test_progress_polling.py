@@ -24,3 +24,12 @@ class ProgressPolling(unittest.TestCase):
 
     def test_polling_retries_non_success_http_responses(self):
         self.scenario("ignoresUnsuccessfulSnapshot")
+
+    def test_pending_and_failed_results_hide_output_links_in_ui(self):
+        self.scenario("unavailableOutputNeverAppears")
+
+    def test_one_published_result_has_only_one_download_link(self):
+        self.scenario("singleOutputHasOneLink")
+
+    def test_multiple_published_results_have_distinct_links(self):
+        self.scenario("multipleOutputsHaveDistinctLinks")
