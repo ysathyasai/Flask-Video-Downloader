@@ -45,3 +45,9 @@ class ProgressPolling(unittest.TestCase):
 
     def test_failed_download_updates_live_summary_and_detailed_error(self):
         self.scenario("failureSummaryChangesOnceAndPreservesErrorDetail")
+
+    def test_repeated_connection_failures_back_off_and_recover(self):
+        self.scenario("repeatedFailuresBackOffAndRecover")
+
+    def test_connection_retry_delay_is_capped_without_repeated_announcements(self):
+        self.scenario("repeatedFailuresCapDelayAndDoNotRewriteSummary")
