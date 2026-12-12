@@ -119,6 +119,7 @@ def download_video(url, quality, download_subs, mode='video'):
         has_ffmpeg = shutil.which('ffmpeg') is not None
 
         base_opts = {
+            'outtmpl': os.path.join(DOWNLOADS_DIR, '%(title)s [%(extractor_key)s-%(id)s].%(ext)s'),
             'progress_hooks': [download_hook],
             'quiet': False,
             'no_warnings': False,
@@ -132,7 +133,6 @@ def download_video(url, quality, download_subs, mode='video'):
             base_opts['cookiefile'] = effective_cookies
 
         if mode == 'audio':
-            base_opts['outtmpl'] = os.path.join(DOWNLOADS_DIR, '%(title)s.%(ext)s')
             base_opts['format'] = 'bestaudio/best'
             base_opts['postprocessors'] = [{
                 'key': 'FFmpegExtractAudio',
@@ -140,10 +140,8 @@ def download_video(url, quality, download_subs, mode='video'):
                 'preferredquality': '192',
             }]
             download_subs = False  # No subtitles for audio
-        else:
-            base_opts['outtmpl'] = os.path.join(DOWNLOADS_DIR, '%(title)s.%(ext)s')
-            if has_ffmpeg:
-                base_opts['merge_output_format'] = 'mp4'
+        elif has_ffmpeg:
+            base_opts['merge_output_format'] = 'mp4'
 
         with progress_lock:
             progress['quality_requested'] = quality
