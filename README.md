@@ -199,6 +199,14 @@ yt
 Termux normally uses `python app.py`; Docker requires a separately configured
 Docker daemon on Android.
 
+## From submission to result
+
+1. Open the local page, paste the media URL and choose Video or Audio (MP3).
+2. Submit once. The form opens a separate progress page, which you can refresh
+   without starting another download. The app handles one active job at a time.
+3. When the job completes, use its file links. For a failed job, correct the
+   issue and return to the form to retry.
+
 ## Playlists
 
 Paste a playlist URL into the same URL field. The app downloads each item using
